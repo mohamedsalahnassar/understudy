@@ -1,0 +1,7 @@
+{
+  "name": "understudy",
+  "owner": { "name": "Mohamed Salah Nassar", "url": "https://github.com/mohamedsalahnassar" },
+  "plugins": [
+    { "name": "understudy", "source": "./", "description": "Verify mobile app changes on a simulator or emulator, and keep the UI tests in step with the app." }
+  ]
+}

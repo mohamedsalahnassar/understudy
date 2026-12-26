@@ -73,6 +73,8 @@ JSON Schema: `docs/spec/playbook.schema.json`.
 | `env` | string | Environment profile of `.suite/tools.yaml`. |
 | `tools` | `{prefer: [...], strict: bool}` | Ranking hints for tool search; `strict` limits tools to `prefer`. |
 | `launch` | `{args: [...], env: {...}}` | Launch arguments and environment of the app (iOS: `SIMCTL_CHILD_` variables; Android: string extras). |
+| `stubs` | `{upstream, routes: [{on, status, headers, body, delay, times, drop, pass}]}` | Answers for the app's server. `{{stubs.url}}` and `{{stubs.port}}` can be used in `launch`. See `docs/guide/playbooks.md`. |
+| `covers` | list of paths or globs | The code this playbook answers for. Read by `affected`. |
 | `data` | map | Test data. See below. |
 | `source` | string | Provenance of an imported playbook (file and commit). |
 | `notes` | string | Fallback for the notes section. |
@@ -81,7 +83,7 @@ JSON Schema: `docs/spec/playbook.schema.json`.
 | `language` | string | Keyword language of the body (`fr`, `de`, …). MDG has no `# language:` line. |
 
 Unknown keys are kept in `PlaybookMeta.extra` (scalars as written, lists and maps as JSON). Scalar values are read
-**as written**: `007` stays `007` and `true` stays `true`.
+**as written**: `007` stays `007` and `true` stays `true`. Only in `stubs` do plain numbers, `true`, `false` and `null` keep their type, because they are sent as JSON.
 
 ### Test data and secrets
 
@@ -99,6 +101,7 @@ Unknown keys are kept in `PlaybookMeta.extra` (scalars as written, lists and map
 
 - A step ending in `[id]` runs the typed check `assertions.id` instead of reading the screen. `validate` reports an
   `[id]` that names no declared assertion.
+- The tools `app.database`, `app.file`, `app.preference` and `app.requests` are built in and need no catalogue. They only read.
 - A step ending in `, captured as name` reads a value off the screen into `captured.name`: text shaped like the
   backticked example in the step (`` `A-12345678` ``), else the text next to the bold or quoted label.
 

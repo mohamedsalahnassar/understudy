@@ -24,6 +24,12 @@ import UnderstudyCore
     #expect(!s.calls.contains { $0.path.contains("secret") }, "a query can hold a token")
   }
 
+  @Test func aDelayHasAUnitOrIsInMilliseconds() throws {
+    let c = try config(#"{"routes":[{"on":"* *","delay":"1.5s"},{"on":"* *","delay":"200ms"},{"on":"* *","delay":"30"}]}"#)
+    #expect(c.routes.map(\.delayMs) == [1500, 200, 30])
+    #expect(throws: UnderstudyError.self) { try config(#"{"routes":[{"on":"* *","delay":"2h"}]}"#) }
+  }
+
   @Test func canHangUp() async throws {
     let s = try StubServer(config(#"{"routes":[{"on":"* *","drop":true}]}"#))
     try await s.start(); defer { s.stop() }

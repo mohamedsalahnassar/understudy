@@ -74,13 +74,11 @@ def journeys(theme, rows, title, label):
             out.append(f'<rect x="{x}" y="{y}" width="{box}" height="{box}" rx="5" fill="{c["mark"]}"/>' if k < n else
                        f'<rect x="{x + 1}" y="{y + 1}" width="{box - 2}" height="{box - 2}" rx="4.5" fill="none" stroke="{c["line"]}" stroke-width="2"/>')
         out.append(text(f"{n} of 6", left + 6 * (box + gap) + 12, y + 20, 17, c["ink"], "bold"))
-        if name.startswith("Food"):
-            out.append(text("needs an account, none was given", left + 6 * (box + gap) + 74, y + 20, 16, c["muted"]))
     return svg(w, h, label, out)
 
 
 LOGIN = [("iOS, free wording, first run", 23.4, "6 model calls"), ("iOS, from memory", 11.4, "0 model calls"), ("Android, from memory", 7.0, "0 model calls")]
-APPS = [("Time tracker", "Android", 6), ("Car expenses", "Android", 6), ("Recipes", "Android", 5), ("Recipes", "iOS", 3), ("Countdowns", "iOS", 2), ("Food diary", "iOS", 0)]
+APPS = [("Time tracker", "Android", 6), ("Car expenses", "Android", 6), ("Recipes", "Android", 5), ("Recipes", "iOS", 3), ("Countdowns", "iOS", 2)]
 
 
 def files():
@@ -88,6 +86,6 @@ def files():
     for t in THEMES:
         out[f"how-{t}.svg"] = how(t)
         out[f"login-{t}.svg"] = bars(t, LOGIN, "One login test, start of the app included", "Bar chart. " + "; ".join(f"{n}: {v} seconds, {m}" for n, v, m in LOGIN))
-        out[f"journeys-{t}.svg"] = journeys(t, APPS, "Six journeys asked for in each of six unseen apps: 22 of 36 got a passing test",
+        out[f"journeys-{t}.svg"] = journeys(t, APPS, "Five apps it had never seen, six journeys each: 22 of 30 got a passing test",
                                             "; ".join(f"{n}, {p}: {k} of 6" for n, p, k in APPS))
     return out

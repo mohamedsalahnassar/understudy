@@ -3,27 +3,53 @@
 Understudy is one Swift command-line program. It has no daemon and no window. Helpers run on the simulator or emulator, and an optional model
 server runs on `127.0.0.1`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/inside-dark.svg">
+  <img src="../assets/inside-light.svg" width="100%" alt="The parts of Understudy: a coding agent talks to it over MCP, you or CI over the command line. Inside: playbook reader, planner, stub server, engine, memory and App Map, prover and impact, results. It drives your app on an iOS simulator through simctl and an XCTest helper, and on an Android emulator through adb and a companion app. Two small models on the Mac serve free wording; cloud models are off unless asked for.">
+</picture>
+
+## From a file to a verdict
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/step-dark.svg">
+  <img src="../assets/step-light.svg" width="100%" alt="The file is read; for each step the target is found on the live screen by memory, wording, a small model on the list, a small model on the picture, or a cloud model if allowed; the guard, the action, the wait, the evidence and the memory follow; checks look at the live screen or inside the app and are never bent.">
+</picture>
+
+What the parts do to one file, `playbooks/login.feature.md`:
+
 ```mermaid
-flowchart LR
-  subgraph people [Who starts it]
-    A[Coding agent<br/>with the skills]
-    P[You, or CI]
+sequenceDiagram
+  participant C as understudy run
+  participant P as PlaybookKit
+  participant R as Runner (Engine)
+  participant S as StepExecutor (Engine)
+  participant D as DeviceKit
+  participant M as Memory
+  C->>P: text of the file
+  P-->>C: header, scenarios, steps, or a mistake with its line
+  C->>R: playbook, device, policy
+  R->>R: fill in data and secrets, start stubs
+  R->>D: launch the app, clean if `reset`
+  R->>D: meet `requires`: cached, probe, tool, other playbook, App Map
+  loop each step
+    R->>S: "I tap "Log in""
+    S->>D: read the screen's elements
+    S->>M: known step on this screen?
+    M-->>S: button "Log in", or nothing
+    S->>S: else wording, else a model the policy allows
+    S->>S: action guard
+    S->>D: tap, then wait until the screen is still
+    S-->>R: passed or failed, how it was found, picture, elements
   end
-  A -- MCP over stdio --> U
-  P -- command line --> U
-  subgraph mac [Your Mac]
-    U[understudy]
-    U --> E[Engine]
-    E --> D[DeviceKit]
-    E --> M[ModelKit]
-    E --> R[ReportKit]
-    E <--> F[(.understudy/<br/>memory, runs)]
-    M -.local policy.-> S[Model server<br/>127.0.0.1]
-  end
-  D -- simctl + XCTest helper --> I[iOS simulator]
-  D -- adb + companion app --> N[Android emulator]
-  M -.only if you allow it.-> C[Codex or Claude CLI]
+  R->>M: keep what worked, if the scenario passed
+  R-->>C: result.json, reports, exit code
 ```
+
+1. **Text to steps.** The YAML header becomes `PlaybookMeta`. The Markdown is Gherkin: headings are scenarios, list items are steps, tables are examples. `Background` steps go in front of each scenario and every example row becomes a scenario of its own.
+2. **Step to intent.** `${name}` and `<column>` are filled in. `StepParser` reads the known wordings into an intent: tap, type into, scroll, check that X is seen. `3 times`, `until` and `if` are peeled off first (`ControlStep`), and the action inside goes the ordinary way.
+   A step that ends in `[name]` is a typed check and goes to a tool, not to the screen.
+3. **Intent to element.** The names in the step are compared with the identifiers, labels and values on the screen: exact, then without case, then loose. Exactly one must be left. Otherwise the next lane is asked.
+4. **Element to action.** The guard says yes or no. The driver taps the place where the element is *now*, not where it was.
 
 ## How a step is carried out
 
@@ -69,7 +95,7 @@ One Swift target each, see [`Package.swift`](../../Package.swift).
 | `ToolKit` | Tools a playbook may call: scripts, OpenAPI operations, MCP servers; their policy and secrets |
 | `GovernanceKit` | Org policy, egress gate, audit log, signed manifests, roles |
 | `ReportKit`, `DesignSystem` | HTML, JUnit, CTRF, Markdown, Allure, OpenTelemetry, PDF; the review page |
-| `Engine` | Runs: lanes, memory, evidence, action guard, change classification, exploring |
+| `Engine` | Runs: lanes, memory, evidence, action guard, change classification, exploring; stub server, checks inside the app, `prove`, `affected` |
 | `UnderstudyMCP` | The tools offered to coding agents |
 | `UnderstudyCLI` | The `understudy` command |
 
@@ -85,6 +111,7 @@ agents).
   .understudy/                   not in git
     memory/<playbook>.json       how each step was done; can be deleted at any time
     runs/<run>/                  result.json, report.html, junit.xml, ctrf.json, steps/*.png, steps/*.json
+    proofs/                      which playbooks were proven, and the runs that showed it
     explore/<set>/               cases an agent proposed, and their review page
 ```
 

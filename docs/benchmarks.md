@@ -43,6 +43,17 @@ about 4 seconds on iOS.
 
 Repeat it with `scripts/flake.sh playbooks/wdio/login.feature.md 20`.
 
+## Two simulators instead of one
+
+The six playbooks in `playbooks/fixture` (sign in, buy, settings and so on, in our own small shop app), once each, without a model (26 December 2026):
+
+| | Time |
+|---|---|
+| One simulator | 73 s |
+| Two simulators, `--parallel 2` | 45 s |
+
+It isn't twice as fast: each simulator starts a test helper first, and both share one processor.
+
 ## Picking the right element
 
 One tap instruction on one screen; 19 targets on Apple's own iOS apps, one pass each. Times are medians.

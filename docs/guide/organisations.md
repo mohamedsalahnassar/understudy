@@ -67,7 +67,7 @@ nothing is recorded and nothing changes.
   it listens on 127.0.0.1 and sets `HF_HUB_OFFLINE=1`. `git` remotes and `gh` are allowed with `allowRemoteSync`;
   local paths and `file://` always are. MCP servers and script tools are allowed only with
   `process:<name>` in `egressAllow`, for example `process:python3`.
-- **Model downloads.** `scripts/setup-models.sh` asks `policy check modelDownload` for pypi.org and huggingface.co
+- **Model downloads.** `scripts/setup-models.sh` asks `policy check modelDownload` for pypi.org and github.com
   first. Under a loopback-only lock, install from an internal mirror or an offline bundle instead.
 
 **Proof that does not rely on our own log.** `scripts/zero-egress.sh` runs playbooks with the engine inside a
@@ -140,8 +140,7 @@ When the roles file says `twoPersonForAssertions: true` (or the org policy requi
 
 `config/models.lock.json` pins each default model's repository, revision and the SHA-256 of every file; the installation carries a copy.
 `understudy doctor --verify-models` hashes the installed files again, offline, and exits 1 on any difference. It detects change since the lock was
-made, not whether the weights are the publisher's. The vision model is converted on your Mac, so its files can differ from the lock of
-another Mac; `scripts/model-lock.py` writes a lock for yours.
+made, not whether the weights are the publisher's. Every Mac gets the same files, from the release the lock names.
 
 ## Managed Macs
 

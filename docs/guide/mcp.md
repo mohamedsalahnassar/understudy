@@ -40,6 +40,8 @@ Claude Code and Codex have been tried. Cursor has not.
 | `list_playbooks` | Playbooks of the project, with scenarios and whether each is valid |
 | `validate_playbook` | Checks one playbook without a device |
 | `run_playbook` | Runs one playbook and waits for the verdict. Takes `path`, and optionally `platform`, `device`, `policy`, `scenario` |
+| `affected_playbooks` | What a code change may touch: [affected](verify-with-your-agent.md#affected-finds-more-if-you-tell-it-more) |
+| `prove_playbook` | Whether a test passes repeatedly and can fail: [prove](running.md#prove) |
 | `get_run`, `list_runs` | Results of earlier runs |
 | `import_tests` | [Draft playbooks](importing.md) from Cucumber, WebdriverIO, Maestro or XCUITest tests. Never replaces a file. |
 | `doctor` | What is missing on this Mac |

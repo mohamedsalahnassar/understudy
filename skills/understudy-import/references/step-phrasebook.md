@@ -53,6 +53,18 @@ directly, when that holds one X and no other named thing shares its row. Exactly
 nearest of several. These steps are read from the screen on every run; they are not replayed from memory, healed or
 given to a model, so a Y that is gone means not found.
 
+## Again, until, and only if
+
+They go around one action from the table above.
+
+| # | Canonical form | Also accepted | Meaning |
+|---|---|---|---|
+| C1 | `<action> 3 times` | `<action> twice`; up to 100 | do it that often; the step fails at the first time that doesn't work |
+| C2 | `<action> until I see "X"` | `… until I do not see "X"`, `…, at most N times` (else 20) | look first; act and look again. Fails at the limit, or when the action no longer changes the screen |
+| C3 | `if I see "X", <action>` | `if I do not see "X", …` | act only if it holds now. Otherwise the step passes, and says that nothing was done |
+
+C3 is for what really comes and goes, such as a permission prompt or a tip. A step that may do nothing proves nothing: put a check after it.
+
 ## Assertions
 
 Always written as `Then` / `And` steps. **Assertions are never healed**: if the expected thing is not there, the step fails.
@@ -72,6 +84,6 @@ For the state of a switch, toggle or checkbox, assert the text the app shows nex
 
 ## Not supported by the heuristic lane
 
-Conditionals (`if the keyboard is shown`), loops, counts, ordering (`the second item`), comparisons, colours and
+Several steps in one loop or condition, conditions other than "see" (`if the keyboard is shown`), counts, ordering (`the second item`), comparisons, colours and
 other visual properties, choosing a picker value by name and drag-and-drop. Either write them in plain English and run with a model
 lane, or list them as gaps in the import report.

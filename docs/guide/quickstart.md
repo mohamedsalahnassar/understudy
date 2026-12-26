@@ -7,7 +7,7 @@ Do [Install](install.md) first. The demo playbooks and scripts are in the reposi
 git clone https://github.com/mohamedsalahnassar/understudy && cd understudy
 ```
 
-Steps 1 to 7 use an iOS simulator; [Android](#android) runs the same playbooks on an emulator.
+Steps 1 to 8 use an iOS simulator; [Android](#android) runs the same playbooks on an emulator.
 
 ## 1. Fetch the demo app and its original tests
 
@@ -136,9 +136,28 @@ FAILED  Login with a wrong expectation: 0/1 scenarios passed in 11.8 s
 model calls: 0, memory hits: 0
 ```
 
-## 7. Try plain English (needs local models)
+## 7. Can this test fail at all?
 
-Install them once with `understudy setup --models` ([details](install.md#local-model-runtime-optional)).
+```bash
+understudy prove playbooks/wdio/login.feature.md
+```
+
+It runs the login twice, then once more without the last action, and that time it has to fail. Now you know that the test notices something.
+
+## 8. Try plain English, with the local models
+
+Two small models read free wording, on your Mac. Get them once (3.6 GB, [details](install.md#local-models-optional)):
+
+```bash
+understudy setup --models
+```
+
+| Model | Its job | Right, on [19 targets](../benchmarks.md#picking-the-right-element) | Time |
+|---|---|---|---|
+| Qwen3-VL-2B | Picks the element from a list | 17 | 0.4 s |
+| MAI-UI-2B | Points at it on the screenshot | 19 | 1.2 s |
+
+They are asked only when memory and wording don't settle a step, and once a step has passed, it is replayed without them.
 
 [`playbooks/wdio-models/login-natural.feature.md`](../../playbooks/wdio-models/login-natural.feature.md) is the same
 flow written freely ("I submit the login form").
@@ -158,6 +177,10 @@ The free-form check ("a confirmation saying the login succeeded is shown") is ju
 replays without one while the screen content is identical (see [decision memory](running.md#decision-memory)). One
 earlier run of this playbook failed because the judge was not convinced. Write checks as `I should see "…"` when you
 want them exact.
+
+## 9. Let your agent do it
+
+In your own project: `understudy setup --app <your app>`, start your agent, and ask for a change. [Let your agent prove its work](verify-with-your-agent.md)
 
 ## Other demo flows
 

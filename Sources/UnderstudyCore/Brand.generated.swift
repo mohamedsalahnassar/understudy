@@ -7,5 +7,5 @@ public enum Brand {
   public static let workDirName = ".understudy"
   public static let playbookExtension = ".feature.md"
   public static let supportDirName = "Understudy"
-  public static let version = "0.1.0-beta.1"
+  public static let version = "0.1.0-beta.2"
 }

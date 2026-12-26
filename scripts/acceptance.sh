@@ -9,6 +9,8 @@
 #   SAFETY=1                              also run A16-A19 (safety rails, discovery, Allure/OTel, shared memory; iOS simulator + shop API)
 #   ORG=1                                 also run A20-A23 (organisation controls: policy refusals, signed run and tampering, two-person review, zero egress; test keys, scripts/org-checks.sh)
 #   BACKEND=1                             also run A11-A13 (shop API + ShopFixture backend checks; see docs/guide/prerequisites.md)
+#   CONTROL=1                             also run A24 (stubs, control steps, checks inside the app, prove; builds ShopFixture, with ANDROID=1 also OrderFixture)
+#   PARALLEL=1                            also run A25 (two booted simulators; ShopFixture)
 #   CLI=<path>                            test this command instead of .build/release/understudy (A1 builds that one)
 #   SCRATCH=<dir>                         SwiftPM scratch path for A2 (default .build-acceptance)
 #   OUT=<file>                            where the write-up goes
@@ -19,7 +21,7 @@ brand() { plutil -extract "$1" raw -o - config/brand.json; }
 CLI_NAME="$(brand cliName)"; WORK="$(brand workDirName)"
 export CLI="${CLI:-$PWD/.build/release/$CLI_NAME}"
 DEVICE="${DEVICE:-}"; SCRATCH="${SCRATCH:-.build-acceptance}"; POLICY="${POLICY:-local}"; OUT="${OUT:-build/acceptance.md}"
-ALL=(A1 A2 A3 A4 A5 A6 A7 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A21 A22 A23); ONLY=(${=ONLY:-$ALL})
+ALL=(A1 A2 A3 A4 A5 A6 A7 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A21 A22 A23 A24 A25); ONLY=(${=ONLY:-$ALL})
 # One EXIT trap at the top: in zsh a trap set inside a function fires when that function returns.
 SHOP_STARTED=0
 TMP="$(mktemp -d)"; trap '(( SHOP_STARTED )) && fixtures/shop-api/stop.sh >/dev/null 2>&1; rm -rf "$TMP"' EXIT
@@ -328,6 +330,20 @@ if [[ "${ORG:-0}" == 1 ]]; then
   check A22 "An assertion change needs two people" a22
   check A23 "Zero-egress run: sandboxed, 0 non-loopback connections, control check denied" a23
 fi
+a24() {
+  local app="$PWD/fixtures/apps/build/ShopFixture.app"; [[ -d "$app" ]] || fixtures/apps/build.sh >/dev/null || return 1
+  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" prove playbooks/shop-stubs/order-refused.feature.md --platform ios ${DEVICE:+--device $DEVICE} || return 1
+  [[ "${ANDROID:-0}" == 1 ]] || return 0
+  local apk="$PWD/fixtures/apps/build/OrderFixture.apk"; [[ -f "$apk" ]] || fixtures/apps/build-android.sh >/dev/null || return 1
+  UNDERSTUDY_APP_UNDER_TEST="$apk" "$CLI" prove playbooks/shop-stubs/order-refused-android.feature.md --platform android
+}
+a25() {
+  local app="$PWD/fixtures/apps/build/ShopFixture.app"; [[ -d "$app" ]] || fixtures/apps/build.sh >/dev/null || return 1
+  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" run playbooks/fixture/{browse,login,login-error,purchase,settings,open-product}.feature.md --parallel 2 --policy offline | tee "$TMP/parallel.log"
+  need "[[ ${pipestatus[1]} == 0 ]]" "exit code 0" && need "(( $(grep -o '^\[[^]]*\] PASSED' "$TMP/parallel.log" | sort -u | wc -l) == 2 ))" "both devices ran tests"
+}
+[[ "${CONTROL:-0}" == 1 ]] && check A24 "Stubs, control steps and a look inside the app; the test can fail" a24
+[[ "${PARALLEL:-0}" == 1 ]] && check A25 "Two devices share six playbooks" a25
 if [[ "${ANDROID:-0}" == 1 ]]; then
   check A14 "Android: login, authoring and replay without models" a14
   check A15 "Android: run --ci, a regression exits 1" a15

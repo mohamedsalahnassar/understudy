@@ -1,0 +1,51 @@
+# Real UI tests on a real iOS simulator, on GitHub's Macs: every week, and when a change could break them.
+name: Device tests
+on:
+  schedule: [{ cron: "17 5 * * 1" }]
+  workflow_dispatch:
+  pull_request:
+    paths: ["Sources/DeviceKit/**", "Sources/Engine/**", "Sources/ModelKit/**", "companion/ios/**", "fixtures/apps/**", "playbooks/fixture/**", "playbooks/shop-stubs/**", ".github/workflows/device-tests.yml"]
+permissions: { contents: read }
+concurrency: { group: "device-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  ios:
+    name: iOS simulator
+    runs-on: macos-26
+    timeout-minutes: 45
+    env: { SIMULATOR: understudy-ci }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode, and a simulator of its newest iOS
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print([r for r in json.load(sys.stdin)['runtimes'] if r['isAvailable'] and r['platform'] == 'iOS'][-1]['identifier'])")
+          type=$(xcrun simctl list runtimes -j | RT="$runtime" python3 -c "import json,os,sys; r=[r for r in json.load(sys.stdin)['runtimes'] if r['identifier'] == os.environ['RT']][0]; print([t for t in r['supportedDeviceTypes'] if t['productFamily'] == 'iPhone'][-1]['identifier'])")
+          echo "$runtime, $type"
+          xcrun simctl boot "$(xcrun simctl create "$SIMULATOR" "$type" "$runtime")"
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: device-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: device-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-
+      - run: swift build --product understudy
+      - name: Build and install the test app
+        run: |
+          fixtures/apps/build.sh
+          xcrun simctl bootstatus "$SIMULATOR"
+          xcrun simctl install "$SIMULATOR" fixtures/apps/build/ShopFixture.app
+          echo "UNDERSTUDY_APP_UNDER_TEST=$PWD/fixtures/apps/build/ShopFixture.app" >> "$GITHUB_ENV"
+      - run: swift run --skip-build understudy doctor
+      - name: Run the playbooks
+        run: |
+          swift run --skip-build understudy run playbooks/fixture/{login,login-error,purchase,settings,browse,open-product}.feature.md playbooks/shop-stubs/order-refused.feature.md \
+            --ci --device "$SIMULATOR" --output results > events.jsonl
+      - name: Prove one
+        run: swift run --skip-build understudy prove playbooks/shop-stubs/order-refused.feature.md --device "$SIMULATOR"
+      - name: Summary
+        if: always()
+        run: test ! -f results/summary.md || cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: results, path: "results/\nevents.jsonl\n.understudy/proofs", retention-days: 30, include-hidden-files: true }

@@ -20,7 +20,7 @@ struct SetupCommand: AsyncParsableCommand {
   @Flag(inversion: .prefixedNo, help: "Let the agent open your app and look at it. What is on its screens then goes to the agent's model. Default: ask.") var explore: Bool?
   @Flag(help: "Only the project's files; don't check or prepare this Mac.") var filesOnly = false
 
-  @Flag(help: "Only install the models for the policy `local`: about 8.5 GB, most of it a download.") var models = false
+  @Flag(help: "Only install the models for the policy `local`: a download of 3.6 GB, and 4.4 GB on the disk.") var models = false
 
   func run() async throws {
     if models { return try installModels() }

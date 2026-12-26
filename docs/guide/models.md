@@ -79,12 +79,13 @@ outcome goes straight to the judge (L3), without asking L1.
 
 ## Licences
 
-Understudy itself is [MIT](../../LICENSE). It doesn't contain any model: `understudy setup --models` downloads them from their publishers. Check each licence
-yourself before commercial use; this is not legal advice.
+Understudy itself is [MIT](../../LICENSE). Both local models are published under Apache-2.0, which allows to pass them on, also changed, with the licence and a note of what was changed. We do that in our release
+[`models-1`](https://github.com/mohamedsalahnassar/understudy/releases/tag/models-1), so that they install in one step. Each archive holds `LICENSE` and `NOTICE.md`.
 
-| Component | Declared licence | How far checked |
-|---|---|---|
-| MAI-UI-2B | Apache-2.0 | Model card (Hugging Face) |
-| Qwen3-VL-2B-Instruct and its `mlx-community` 4-bit build | Apache-2.0 | Model card |
-| ChatGPT | OpenAI's terms for your plan | Not reviewed |
-| Python packages in `sidecar/requirements.txt` | various | **Not reviewed** |
+| Model | From | Licence | Changed |
+|---|---|---|---|
+| Qwen3-VL-2B-Instruct, 4-bit | [Qwen](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct), converted by [mlx-community](https://huggingface.co/mlx-community/Qwen3-VL-2B-Instruct-4bit) | Apache-2.0, on both model cards | by mlx-community: converted to MLX, 4-bit. By us: nothing |
+| MAI-UI-2B, 4-bit | [Tongyi-MAI](https://huggingface.co/Tongyi-MAI/MAI-UI-2B) | Apache-2.0, on the model card | by us: converted to MLX, 4-bit |
+| ChatGPT, Claude | | your plan's terms | |
+
+The makers of the models have nothing to do with Understudy. The Python packages in `sidecar/requirements.txt` have licences of their own, which we have not reviewed one by one. This is not legal advice.

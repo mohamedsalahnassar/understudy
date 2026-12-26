@@ -5,6 +5,8 @@
 | Command | Does |
 |---|---|
 | `run <playbooks>…` | Run playbooks on an iOS simulator or Android emulator |
+| `prove <playbooks>…` | [Test the tests](#prove): each must pass twice without a model, and fail without its last action |
+| `affected [--base <branch>] [--paths] [--json]` | [Which playbooks may a code change touch](verify-with-your-agent.md#affected-finds-more-if-you-tell-it-more), and what has none |
 | `validate <files>…` | Check playbooks without running |
 | `convert <input> [-o <file>]` | `.feature` ↔ `.feature.md` |
 | `import cucumber\|wdio\|maestro\|xcuitest <path> […]` | [Draft playbooks](importing.md) from existing tests |
@@ -20,7 +22,9 @@
 | Option | Meaning |
 |---|---|
 | `--project <dir>` | Folder that holds `.understudy/` (default: current) |
-| `--device <id or name>` | Simulator UDID or name; Android serial or emulator name. Default: the first booted device of the platform |
+| `--device <id or name>` | Simulator UDID or name; Android serial or emulator name. Default: the first booted device of the platform. Repeat it to use several |
+| `--parallel <n>` | Run on up to this many booted devices at the same time. See [below](#several-at-the-same-time) |
+| `--shard <i/n>` | Run only this part of the playbooks, for several Macs |
 | `--platform ios\|android` | Default: the first of the playbook's `platforms`. An Android device also needs `--platform android` |
 | `--policy offline\|local\|frontier\|auto` | Which models may run. **Default: `local`** |
 | `--scenario <text>` | Only scenarios whose name contains the text |
@@ -42,6 +46,32 @@
 | `--approve <tool>` | Allow a tool the catalogue's policy lists under `confirm:` (repeatable) |
 
 Press Ctrl-C once to stop and still get a report; twice to give up.
+
+## Several at the same time
+
+```bash
+understudy run playbooks/**/*.feature.md --parallel 2                                    # any two booted devices
+understudy run playbooks/**/*.feature.md --device "iPhone 17" --device "iPhone 17 Pro"    # these two
+understudy run playbooks/**/*.feature.md --shard 1/3                                     # this Mac's third
+```
+
+Each device takes the next playbook when it is free; a playbook is never split. Lines of output start with the device's name. If one device has an app that another lacks, set `UNDERSTUDY_APP_UNDER_TEST`, and it is installed.
+
+- Six short tests took 73 s on one simulator and 45 s on two, on an M1 Pro with 16 GB. A Mac has a limit: with too many simulators, all get slow, and tests with a time limit fail.
+- Tests that share an account or a backend can disturb each other. Give them data of their own, or don't run them together.
+- Under an [org policy](organisations.md#org-policy), one at a time: its records are one chain.
+
+## `prove`
+
+```bash
+understudy prove playbooks/checkout.feature.md
+```
+
+It answers whether a test is worth trusting. The test has to pass twice (`--times`) from a clean start without a model. Then it runs once more **with the last action of each scenario left out**, and has to fail. It also names
+checks that were true before the last action, and steps in free wording, which replay what a model once decided. Exit code: 0 proven, 1 not proven, 2 could not be judged.
+
+The proof is kept in `.understudy/proofs` with the file's checksum, and `affected`, `list_playbooks` and the skills show whether it still counts. It says nothing about whether the
+test checks the *right* thing.
 
 ## Model policies and what leaves the Mac
 

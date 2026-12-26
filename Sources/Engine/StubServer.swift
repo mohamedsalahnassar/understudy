@@ -64,7 +64,9 @@ struct StubConfig {
       }
       var out = Route(method: parts[0].uppercased(), path: parts[1])
       out.status = try number("status", 100...599) ?? 200
-      out.delayMs = try number("delay", 0...60_000) ?? 0
+      if let d = r["delay"] as? String, let m = d.wholeMatch(of: #/([0-9]+(?:\.[0-9]+)?)(ms|s)/#), let n = Double(m.1), n * (m.2 == "s" ? 1000 : 1) <= 60_000 {
+        out.delayMs = Int(n * (m.2 == "s" ? 1000 : 1))                       // "3s", "500ms"
+      } else { out.delayMs = try number("delay", 0...60_000) ?? 0 }
       out.times = try number("times", 1...10_000)
       out.drop = try flag("drop"); out.pass = try flag("pass")
       if let h = r["headers"] {

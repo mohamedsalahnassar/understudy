@@ -6,7 +6,8 @@ New here? [Install](guide/install.md), then follow the [Quickstart](guide/quicks
 
 | | |
 |---|---|
-| **Start** | [Install](guide/install.md) · [Quickstart](guide/quickstart.md) · [FAQ](guide/faq.md) · [Troubleshooting](guide/troubleshooting.md) |
+| **Start** | [Install](guide/install.md) · [Quickstart](guide/quickstart.md) · [Compared with other tools](comparison.md) · [FAQ](guide/faq.md) · [Troubleshooting](guide/troubleshooting.md) |
+| **Verify changes** | [Let your agent prove its work](guide/verify-with-your-agent.md) |
 | **Get tests** | [Explore an app with your coding agent](guide/explore-with-an-agent.md) · [Import existing tests](guide/importing.md) · [Write a playbook](guide/playbooks.md) |
 | **Run them** | [Commands, model policies, memory, exit codes](guide/running.md) · [Reports](guide/reports.md) · [CI](guide/ci.md) |
 | **Keep them** | [When the app changes](guide/app-changes.md) · [Review changes and the App Map](guide/review.md) · [Share with a team](guide/team.md) |
@@ -26,7 +27,7 @@ New here? [Install](guide/install.md), then follow the [Quickstart](guide/quicks
 
 - [Playbook format](spec/PLAYBOOK_FORMAT.md) · [JSON Schema](spec/playbook.schema.json) · [Conformance with Gherkin](spec/CONFORMANCE.md)
 - [Wording that needs no model](../skills/understudy-import/references/step-phrasebook.md)
-- The skills themselves: [explore](../skills/understudy-explore/SKILL.md), [import](../skills/understudy-import/SKILL.md), [run](../skills/understudy-run/SKILL.md)
+- The skills themselves: [the whole tool](../skills/understudy/SKILL.md), [verify](../skills/understudy-verify/SKILL.md), [explore](../skills/understudy-explore/SKILL.md), [import](../skills/understudy-import/SKILL.md), [run](../skills/understudy-run/SKILL.md)
 
 ## Work on it
 

@@ -11,12 +11,12 @@ One command to install, one to set up your project. No administrator, no macOS p
 | For iOS apps | Xcode with an iOS simulator. Tested with Xcode 27.3 and iOS 27.3. |
 | For Android apps | The Android SDK with `adb` and an emulator ([Android](#android-optional)) |
 | For exploring and importing | A coding agent: Claude Code or Codex |
-| For local models | Optional: about 8.5 GB of disk and [`uv`](https://docs.astral.sh/uv/) or Python 3.12 |
+| For local models | Optional: 4.4 GB of disk |
 
 ## Install the program
 
 ```bash
-curl -fsSL https://github.com/mohamedsalahnassar/understudy/releases/download/v0.1.0-beta.1/install.sh | sh
+curl -fsSL https://github.com/mohamedsalahnassar/understudy/releases/download/v0.1.0-beta.2/install.sh | sh
 ```
 
 It checks the download against its checksum, puts the program into `~/.local/share/understudy/<version>` and the command into
@@ -82,36 +82,32 @@ device), never sends the text of a password field, and needs no other permission
 - **Remove it:** `adb shell settings put secure enabled_accessibility_services ""` (only if no other accessibility service is in use), then
   `adb uninstall io.github.mohamedsalahnassar.understudy.companion` and `adb forward --remove-all`. The next run installs it again unless it is turned off as above.
 
-## Local model runtime (optional)
+## Local models (optional)
 
-Skip this if you only use `--policy offline`. It is what the default policy, `local`, needs. Run:
+Steps in the [known wording](playbooks.md#steps-that-need-no-model) need no model. For free wording ("I submit the login form"), two small ones run on your Mac:
 
 ```bash
 understudy setup --models
 ```
 
-It installs into `~/Library/Application Support/Understudy/`:
+One download of 3.6 GB from [our release](https://github.com/mohamedsalahnassar/understudy/releases/tag/models-1), ready to use: nothing is converted, and no account is needed. Each file is compared with a checksum before it is
+unpacked. A broken download goes on where it stopped.
 
-| What | Where | Size |
-|---|---|---|
-| Python 3.12 environment with the packages in `sidecar/requirements.txt` | `venv/` | 0.8 GB |
-| Qwen3-VL-2B 4-bit (reads the element list, judges) | the Hugging Face cache, `~/.cache/huggingface` | 1.7 GB |
-| MAI-UI-2B (finds targets on screenshots), converted here to 4-bit | `models/MAI-UI-2B-4bit/` | 1.7 GB |
+| What | Does | Size | Measured |
+|---|---|---|---|
+| Qwen3-VL-2B, 4-bit | Picks from the list of elements; judges checks in free wording | 1.8 GB | 17 of 19 right, 0.4 s |
+| MAI-UI-2B, 4-bit | Points at the target on the screenshot | 1.8 GB | 19 of 19 right, 1.2 s |
+| A Python 3.12 environment | Runs them, with [MLX](https://github.com/ml-explore/mlx) | 0.8 GB | |
 
-The conversion downloads the original MAI-UI-2B (about 4 GB) into the Hugging Face cache. It is not needed
-afterwards; to free the space:
+Everything goes into `~/Library/Application Support/Understudy/`; delete the folders `models` and `venv` there to remove it. Both models are [Apache-2.0](models.md#licences) and carry their licence and origin with them.
+`understudy doctor --verify-models` compares every installed file with the published list. [All numbers, and their limits](../benchmarks.md#picking-the-right-element)
 
-```bash
-"$HOME/Library/Application Support/Understudy/venv/bin/hf" cache rm model/Tongyi-MAI/MAI-UI-2B   # asks first
-```
+**Without internet on the test Mac:** download the two `.tar` files elsewhere and run `UNDERSTUDY_MODELS_FROM=<folder> understudy setup --models`. It also takes the address of a mirror. Python's packages come from PyPI, so that
+part needs a mirror of its own.
 
-The script is safe to run again: it keeps what is already there and never deletes or replaces an environment or a
-model. If it reports one as broken or incomplete, move that folder away and run it again.
-`UNDERSTUDY_SUPPORT_DIR=<folder>` installs somewhere else, to try the script; the program always reads the default folder.
+**From an earlier version:** the models you have keep working. The first one was in the Hugging Face cache; after a new `setup --models` that copy is no longer used.
 
-**A first-time download on a clean Mac has not been tried yet.** The [models have licences of their own](models.md#licences).
-
-The model server never downloads anything by itself (it runs with the Hugging Face hub offline), so run this first.
+The model server never downloads anything by itself.
 
 ## ChatGPT / Codex sign-in (optional)
 

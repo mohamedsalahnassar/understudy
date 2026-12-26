@@ -5,13 +5,16 @@ description: Run the mobile UI tests (`.feature.md` playbooks) of this project o
 
 # Run playbooks and deal with failures
 
+Are you the one who is changing the app? Then use the skill `understudy-verify`: it also keeps the tests in step.
+
 Work through the tools of the `understudy` MCP server. If they are missing, stop and give the user the set-up in the
 `understudy-explore` skill (`references/setup.md`).
 
 ## 1. Choose and run
 
 `list_playbooks`, then `run_playbook` for the ones that matter: what the user named, or the playbooks that touch the
-screens that were changed. One at a time. Use the policy `offline` first: it needs no model and costs nothing.
+screens that were changed; `affected_playbooks` finds those from git. One at a time (for many, the command `understudy run <files> --parallel 2` uses
+two booted devices). When several devices are booted, name yours with `device`. Use the policy `offline` first: it needs no model and costs nothing.
 After a change to the app itself, build it and install the new build on the device before running.
 
 ## 2. Read the result
