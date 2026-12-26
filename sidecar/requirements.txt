@@ -11,7 +11,7 @@ click==8.5.1
 cryptography==51.0.1
 datasets==5.2.0
 dill==0.4.1
-fastapi==0.168.3
+fastapi==0.168.4
 filelock==4.7.0
 fsspec==2026.9.0
 h11==0.16.0
