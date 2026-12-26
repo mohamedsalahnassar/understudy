@@ -216,6 +216,6 @@ See [Reports](reports.md).
 | `UNDERSTUDY_SECRET_<NAME>` | Value of `secret:<name>` |
 | `UNDERSTUDY_CODEX` | Path to the `codex` binary |
 | `UNDERSTUDY_PYTHON` | Python with the model packages |
-| `UNDERSTUDY_SIDECAR`, `UNDERSTUDY_SIDECAR_PORT` | Model server script and port (default 8765) |
+| `UNDERSTUDY_SIDECAR`, `UNDERSTUDY_SIDECAR_PORT` | Model server script and port (default 8765, or a free one when another run uses that) |
 | `UNDERSTUDY_BAR_READER=0` | iOS: do not read navigation-bar, toolbar and tab-bar buttons with XCTest (see below) |
 | `UNDERSTUDY_FAKE_DEVICE=1` | Simulated device, for trying the tool without a simulator. Its results say nothing about your app. |

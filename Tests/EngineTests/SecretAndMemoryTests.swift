@@ -127,6 +127,21 @@ import UnderstudyCore
     #expect(b.memory.all.map(\.step) == Bench.login)
   }
 
+  @Test func twoRunsLearningTheSamePlaybookKeepBoth() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    func key(_ p: Platform, _ step: String) -> MemoryKey { MemoryKey(playbookId: "p", platform: p, scenario: "s", step: step, signature: "x") }
+    let tap = [StoredAction(kind: .tap, locator: nil, relativePoint: nil, screen: nil, text: nil)]
+    let a = DecisionMemory(root: root, playbookId: "p"), b = DecisionMemory(root: root, playbookId: "p")
+    try a.record(key(.ios, "one"), actions: tap, lane: .heuristic)
+    try b.record(key(.android, "one"), actions: tap, lane: .heuristic)
+    try a.record(key(.ios, "two"), actions: tap, lane: .heuristic)
+    #expect(DecisionMemory(root: root, playbookId: "p").count == 3)
+    // What one forgets on purpose doesn't come back from the file.
+    try a.invalidate(key(.android, "one"))
+    #expect(DecisionMemory(root: root, playbookId: "p").count == 2)
+  }
+
   @Test func damagedFileCountsAsEmpty() throws {
     let b = Bench()
     let u = DecisionMemory.url(root: b.root, playbookId: "x")

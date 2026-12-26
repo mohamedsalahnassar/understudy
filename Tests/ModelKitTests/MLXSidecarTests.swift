@@ -62,6 +62,19 @@ private let screen = Point(x: 402, y: 874)
     #expect(await client.health() == nil)
   }
 
+  @Test func twoRunsAtOnceEachGetAServer() async throws {
+    let env = [ModelEnv.name("PYTHON"): "/usr/bin/python3"]
+    let a = MLXSidecar(environment: env), b = MLXSidecar(environment: env)
+    defer { a.stop(); b.stop() }
+    async let one: Void = a.ensureRunning()
+    async let two: Void = b.ensureRunning()
+    _ = try await (one, two)
+    #expect(a.port != b.port)
+    #expect(await a.health()?.ok == true)
+    a.stop()
+    #expect(await b.health()?.ok == true)
+  }
+
   @Test func authenticatesRealChildWithoutLoadingAModel() async throws {
     let port = Int.random(in: 49152...65535)
     let client = MLXSidecar(port: port, environment: [ModelEnv.name("PYTHON"): "/usr/bin/python3"])
@@ -141,6 +154,7 @@ private let screen = Point(x: 402, y: 874)
   @Test func locations() {
     let sidecar = MLXSidecar(environment: [:])
     #expect(sidecar.port == 8765)
+    #expect(MLXSidecar.free(0) != nil)
     #expect(sidecar.pythonPath.hasSuffix("Library/Application Support/\(Brand.supportDirName)/venv/bin/python"))
     #expect(sidecar.scriptPath?.hasSuffix("sidecar/server.py") == true)
     let prefix = Brand.cliName.uppercased()
