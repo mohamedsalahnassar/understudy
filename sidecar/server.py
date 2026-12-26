@@ -35,9 +35,10 @@ os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 TOKEN = os.environ.pop("SIDECAR_TOKEN", "").encode()
 SERVICE = "model-sidecar"
-TREE_MODEL = os.environ.get("SIDECAR_TREE_MODEL", "mlx-community/Qwen3-VL-2B-Instruct-4bit")
 # The venv lives at <support dir>/venv, so the support directory is found without hard-coding the product name.
 SUPPORT_DIR = Path(os.environ.get("SIDECAR_SUPPORT_DIR") or Path(sys.prefix).parent)
+_TREE = SUPPORT_DIR / "models" / "Qwen3-VL-2B-Instruct-4bit"   # else where versions before 0.1.0-beta.2 put it: the Hugging Face cache
+TREE_MODEL = os.environ.get("SIDECAR_TREE_MODEL") or (str(_TREE) if _TREE.is_dir() else "mlx-community/Qwen3-VL-2B-Instruct-4bit")
 VISION_MODEL = os.environ.get("SIDECAR_VISION_MODEL") or str(SUPPORT_DIR / "models" / "MAI-UI-2B-4bit")
 CONSTRAIN = os.environ.get("SIDECAR_CONSTRAIN", "1") != "0"
 

@@ -1,8 +1,10 @@
 {
   "schema": "models-lock/1",
-  "comment": "Offline integrity lock of the default models. `doctor --verify-models` re-hashes the installed files against it. It detects change; it does not prove the weights are the publisher's (nothing here is signed by the publisher).",
+  "release": "https://github.com/mohamedsalahnassar/understudy/releases/download/models-1",
+  "comment": "The default models as they are in the release above. `setup --models` checks the downloads against it, `doctor --verify-models` the installed files. It detects change; it does not prove the weights are the publisher's (they don't sign them).",
   "models": [
     {
+      "name": "Qwen3-VL-2B-Instruct-4bit",
       "id": "tree-judge",
       "lanes": [
         "L1",
@@ -10,17 +12,28 @@
       ],
       "repository": "mlx-community/Qwen3-VL-2B-Instruct-4bit",
       "revision": "9c4f5209e57b31f4b9dfba735de3fb983739c9cc",
-      "source": "huggingface-cache",
-      "location": "hub:models--mlx-community--Qwen3-VL-2B-Instruct-4bit/snapshots/9c4f5209e57b31f4b9dfba735de3fb983739c9cc",
+      "base": "Qwen/Qwen3-VL-2B-Instruct",
+      "source": "release",
+      "location": "support:models/Qwen3-VL-2B-Instruct-4bit",
       "licence": {
         "spdx": "Apache-2.0",
-        "evidence": "model card tag `license: apache-2.0` (docs/guide/models.md, Licences)"
+        "evidence": "model card tag `license: apache-2.0`"
+      },
+      "archive": {
+        "file": "Qwen3-VL-2B-Instruct-4bit.tar",
+        "bytes": 1798051840,
+        "sha256": "cfd0529abd16f867302b9918c70b3b9a3a5a529f01681741600d87115d18f80b"
       },
       "files": [
         {
-          "path": ".gitattributes",
-          "bytes": 1570,
-          "sha256": "34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930"
+          "path": "LICENSE",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "NOTICE.md",
+          "bytes": 752,
+          "sha256": "ea0c020c45a6e68e709d9ceeb82750843773332bf8392bfab4ec1c6ec456dfbe"
         },
         {
           "path": "README.md",
@@ -100,21 +113,37 @@
       ]
     },
     {
+      "name": "MAI-UI-2B-4bit",
       "id": "vision",
       "lanes": [
         "L2"
       ],
       "repository": "Tongyi-MAI/MAI-UI-2B",
       "revision": "503050934809558c8dfd2ddedaf9621fa74ac2de",
-      "source": "converted-locally",
+      "base": "Tongyi-MAI/MAI-UI-2B",
+      "conversion": "mlx_vlm convert -q --q-bits 4 --q-group-size 64",
+      "source": "release",
       "location": "support:models/MAI-UI-2B-4bit",
-      "conversion": "mlx_vlm.convert -q --q-bits 4 --q-group-size 64 (scripts/setup-models.sh)",
-      "note": "Converted on the machine from the source revision. The converted files are locked as built here; another conversion may not be byte-identical, so a second Mac verifies against its own lock.",
       "licence": {
         "spdx": "Apache-2.0",
-        "evidence": "model card tag `license: apache-2.0` of the source repository (docs/guide/models.md, Licences)"
+        "evidence": "model card tag `license: apache-2.0`"
+      },
+      "archive": {
+        "file": "MAI-UI-2B-4bit.tar",
+        "bytes": 1796362240,
+        "sha256": "74f25de0b731dcb33f54d8357d0357332540abee316e3623e083a732ec6dcb93"
       },
       "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "NOTICE.md",
+          "bytes": 635,
+          "sha256": "de85bcd1a0630a0aa2d8b08e8644e492d557b7b4867536efdc7f31a9510bba7c"
+        },
         {
           "path": "README.md",
           "bytes": 124,
