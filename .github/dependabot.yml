@@ -1,0 +1,12 @@
+version: 2
+# One pull request a month for each. The Python packages of the sidecar are not here: they are pinned together with the
+# models and need the checks on a real device (docs/development/models.md). Security fixes come for all three.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: swift
+    directory: /
+    schedule: { interval: monthly }
+    groups: { swift: { patterns: ["*"], update-types: [minor, patch] } }

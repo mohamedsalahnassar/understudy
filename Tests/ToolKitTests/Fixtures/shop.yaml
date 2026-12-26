@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info: { title: Shop, version: "1" }
+servers: [ { url: "http://127.0.0.1:1" } ]
+paths:
+  /orders/{orderId}:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getOrder
+      summary: Fetch one order by id
+      responses: { "200": { description: ok } }
+    delete:
+      operationId: cancelOrder
+      summary: Cancel an order
+      responses: { "200": { description: ok } }
+  /carts/{cartId}/items:
+    post:
+      operationId: addToCart
+      summary: Add a product to a cart
+      parameters:
+        - { name: cartId, in: path, required: true, schema: { type: string } }
+        - { name: dry, in: query, required: false, schema: { type: boolean } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Item" }
+      responses: { "201": { description: created } }
+  /faults:
+    post:
+      operationId: clearFaults
+      summary: Set or clear injected faults
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { fail: { type: string } } }
+      responses: { "200": { description: ok } }
+  /down:
+    get: { operationId: downEndpoint, summary: Always unavailable, responses: { "503": { description: down } } }
+  /whoami:
+    get:
+      operationId: whoami
+      summary: Echo the authorization header
+      parameters: [ { name: v, in: query, schema: { type: string } } ]
+  /search:
+    get:
+      operationId: searchTags
+      summary: Search by tags
+      parameters: [ { name: tag, in: query, schema: { type: array, items: { type: string } } } ]
+  /account/{id}:
+    delete:
+      operationId: delete_account
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post:
+      operationId: lookupAccount
+      x-read-only: true
+      summary: A POST that only reads
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+components:
+  schemas:
+    Item:
+      type: object
+      required: [sku]
+      properties:
+        sku: { type: string }
+        qty: { type: integer }

@@ -1,0 +1,42 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  test:
+    name: Build and unit tests
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          swift --version
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-
+      - run: swift build --build-tests
+      - run: swift test --skip-build --no-parallel     # the runner is small; in parallel, tests with a time limit starve
+        timeout-minutes: 10
+      - name: The command line starts and reads the playbooks
+        run: |
+          swift run --skip-build understudy --version
+          swift run --skip-build understudy validate playbooks/wdio/*.feature.md
+
+  files:
+    name: Generated files and links
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/gen-design.py --check
+      - run: scripts/rebrand.sh --check
+      - run: scripts/check-links.py
+      - run: python3 -m unittest test_server        # the model server, without a model
+        working-directory: sidecar

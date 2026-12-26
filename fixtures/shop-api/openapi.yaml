@@ -1,0 +1,179 @@
+openapi: 3.1.0
+info:
+  title: Fixture shop API
+  version: "1.0"
+  description: Local fake backend for the ShopFixture app. Test use only.
+servers:
+  - url: http://127.0.0.1:8790
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Cart:
+      type: object
+      properties:
+        count: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Line" }
+    Line:
+      type: object
+      properties:
+        sku: { type: string }
+        qty: { type: integer }
+    Order:
+      type: object
+      properties:
+        id: { type: string, description: "A- followed by 8 digits" }
+        status: { type: string, enum: [PAID, CANCELLED] }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/Line" }
+        total: { type: integer }
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness check
+      security: []
+      responses: { "200": { description: ok } }
+  /test-users:
+    post:
+      operationId: create_test_user
+      summary: Create a test user with a role; returns id, email and a bearer token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, description: "e.g. retail" }
+      responses: { "201": { description: created } }
+  /login:
+    post:
+      operationId: login
+      summary: Sign in with the fixture account (used by the app)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties: { email: { type: string }, password: { type: string } }
+      responses: { "200": { description: ok }, "401": { description: bad credentials } }
+  /app/launch:
+    post:
+      operationId: app_launch
+      summary: The app started without a session (used by the app)
+      security: []
+      responses: { "200": { description: ok } }
+  /session:
+    get:
+      operationId: get_session
+      summary: Is a user signed in in the app? With a user token, that user; with the admin token, the app's current session
+      parameters:
+        - { name: token, in: query, required: false, schema: { type: string } }
+      responses: { "200": { description: "{logged_in, user}" } }
+    post:
+      operationId: activate_session
+      summary: The app signs a user token in (deep link or launch argument)
+      responses: { "200": { description: ok } }
+  /cart:
+    get:
+      operationId: get_cart
+      summary: Read the cart of a test user ({count, items})
+      parameters:
+        - { name: user, in: query, required: false, schema: { type: string }, description: "user id; default latest" }
+      responses: { "200": { description: cart, content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } } }
+  /cart/reset:
+    post:
+      operationId: reset_cart
+      summary: Empty the cart of a test user
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { user: { type: string } } }
+      responses: { "200": { description: cart } }
+  /cart/items:
+    post:
+      operationId: add_to_cart
+      summary: Add a product to the cart by sku
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku]
+              properties:
+                sku: { type: string, description: "SKU-MUG-01, SKU-NOTEBOOK-01 or SKU-BACKPACK-01" }
+                qty: { type: integer, default: 1 }
+                user: { type: string }
+      responses: { "200": { description: cart } }
+  /orders:
+    post:
+      operationId: place_order
+      summary: Place an order from the given lines, or from the cart (used by the app)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lines: { type: array, items: { $ref: "#/components/schemas/Line" } }
+                card: { type: string, description: "card number; only the last four digits are kept" }
+                user: { type: string }
+      responses: { "201": { description: order } }
+    get:
+      operationId: list_orders
+      summary: List orders
+      parameters:
+        - { name: user, in: query, required: false, schema: { type: string } }
+      responses: { "200": { description: "{orders: [...]}" } }
+  /orders/{order_id}:
+    get:
+      operationId: get_order
+      summary: Read one order ({id, status, lines}); 404 when it does not exist
+      parameters:
+        - { name: order_id, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: unknown order } }
+  /orders/{order_id}/cancel:
+    post:
+      operationId: cancel_order
+      summary: Cancel an order
+      parameters:
+        - { name: order_id, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: order }, "404": { description: unknown order } }
+  /emails/latest:
+    get:
+      operationId: get_latest_email
+      summary: Latest fake confirmation email, optionally for one order
+      parameters:
+        - { name: order_id, in: query, required: false, schema: { type: string } }
+      responses: { "200": { description: email }, "404": { description: none } }
+  /_faults:
+    post:
+      operationId: set_faults
+      summary: Test only. Replaces the fault set; an empty body clears it. Use drop_orders, or an operation name with an HTTP status
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                drop_orders: { type: boolean, description: "place_order answers ok but nothing is recorded" }
+                get_order: { type: integer, description: "answer get_order with this HTTP status, e.g. 503" }
+                place_order: { type: integer }
+                get_cart: { type: integer }
+      responses: { "200": { description: faults } }
+  /_reset:
+    post:
+      operationId: reset_server
+      summary: Test only. Forget all users, carts, orders and faults
+      security: []
+      responses: { "200": { description: ok } }

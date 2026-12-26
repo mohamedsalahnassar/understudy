@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="description">Reads the screen and performs taps and text entry for automated UI tests. Started over adb; no data leaves the device.</string>
+</resources>

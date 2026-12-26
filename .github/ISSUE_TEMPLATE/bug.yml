@@ -1,0 +1,43 @@
+name: Bug
+description: Something fails, or does the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you. Pictures and reports show your app, so look at them before you attach them, and leave out passwords and personal data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: step
+    attributes:
+      label: The playbook or command
+      description: The failing step and the ones before it, or the command you typed.
+      render: markdown
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The message of the failing step, or the last lines of the output.
+      render: text
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [iOS simulator, Android emulator, Both, Neither (command line only)]
+    validations: { required: true }
+  - type: textarea
+    id: doctor
+    attributes:
+      label: understudy doctor
+      description: Paste the output of `understudy --version` and `understudy doctor`.
+      render: text
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes:
+      label: The app
+      description: Is it open source? A link lets us try it. Otherwise, what it is built with (SwiftUI, React Native, Compose, …).

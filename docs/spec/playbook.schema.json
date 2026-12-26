@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playbook:front-matter:0.1",
+  "title": "Playbook front-matter v0.1",
+  "description": "The YAML block at the top of a .feature.md playbook. See PLAYBOOK_FORMAT.md. Unknown keys are allowed and kept.",
+  "type": "object",
+  "required": [
+    "id",
+    "app"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Unique within the project. Names the decision memory and run folders."
+    },
+    "title": {
+      "type": "string"
+    },
+    "app": {
+      "type": "object",
+      "description": "Platform to bundle id (iOS) or package name (Android).",
+      "minProperties": 1,
+      "properties": {
+        "ios": {
+          "type": "string",
+          "minLength": 1
+        },
+        "android": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "platforms": {
+      "description": "Defaults to the keys of `app`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/platform"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform"
+          },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "tags": {
+      "$ref": "#/$defs/stringList"
+    },
+    "requires": {
+      "$ref": "#/$defs/predicateList",
+      "description": "State predicates the planner makes true before the first step."
+    },
+    "provides": {
+      "$ref": "#/$defs/predicateList",
+      "description": "State this playbook leaves behind when it passes."
+    },
+    "data": {
+      "type": "object",
+      "description": "Test data used as ${name} or <name>. A string starting with `secret:` is a secret reference.",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "source": {
+      "type": "string",
+      "description": "Where an imported playbook came from."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Used only when the body has no `Notes for the agent` section."
+    },
+    "reset": {
+      "enum": [
+        "perScenario",
+        "once",
+        true
+      ],
+      "description": "Reset app state before every scenario, or once before the first."
+    },
+    "interruptions": {
+      "description": "What to do with a pop-up no step asked for: one answer, or part of its text to an answer plus `default`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/interruption"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/interruption"
+          }
+        }
+      ]
+    },
+    "language": {
+      "type": "string",
+      "description": "Gherkin keyword language of the body (default en)."
+    },
+    "invalidates": {
+      "$ref": "#/$defs/predicateList",
+      "description": "State this playbook makes false (forgets every fact of the same family)."
+    },
+    "env": {
+      "type": "string",
+      "description": "Environment profile of .suite/tools.yaml."
+    },
+    "setup": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/toolCall"
+      },
+      "description": "Tool calls after the plan; a failure blocks the run."
+    },
+    "teardown": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/toolCall"
+      },
+      "description": "Tool calls that always run after the playbook."
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefer": {
+          "$ref": "#/$defs/stringList"
+        },
+        "strict": {
+          "type": "boolean"
+        }
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "assertions": {
+      "type": "object",
+      "description": "Typed checks referenced from steps as [id].",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "tool"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "args": {
+                "$ref": "#/$defs/args"
+              },
+              "expect": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^\\$"
+                },
+                "additionalProperties": true
+              },
+              "retry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "every": {
+                    "$ref": "#/$defs/duration"
+                  },
+                  "for": {
+                    "$ref": "#/$defs/duration"
+                  }
+                }
+              },
+              "advisory": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "judge"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "judge": {
+                "type": "string"
+              },
+              "advisory": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "anyOf": [
+              {
+                "const": "ios"
+              },
+              {
+                "type": "array",
+                "contains": {
+                  "const": "ios"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "app": {
+            "required": [
+              "ios"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "anyOf": [
+              {
+                "const": "android"
+              },
+              {
+                "type": "array",
+                "contains": {
+                  "const": "android"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "app": {
+            "required": [
+              "android"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "platform": {
+      "enum": [
+        "ios",
+        "android"
+      ]
+    },
+    "interruption": {
+      "enum": [
+        "dismiss",
+        "accept",
+        "fail"
+      ]
+    },
+    "stringList": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "predicateList": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*(\\(.*\\))?(\\s*(==|!=|>=|<=|>|<)\\s*.+)?$"
+          }
+        }
+      ]
+    },
+    "args": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null",
+          "object",
+          "array"
+        ]
+      }
+    },
+    "toolCall": {
+      "type": "object",
+      "required": [
+        "tool"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "description": "Qualified catalogue name, e.g. shop-api.cancel_order."
+        },
+        "args": {
+          "$ref": "#/$defs/args"
+        },
+        "when": {
+          "type": "string",
+          "description": "Run only when this value (e.g. captured.order_id) is set."
+        }
+      }
+    },
+    "duration": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9.]+\\s*(ms|s|m)?$"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+name: A test passed or failed wrongly
+description: The verdict does not match what the app did. These come first.
+labels: [bug, wrong verdict]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which way?
+      options: [It passed although the app was wrong, It failed although the app was right, It tapped the wrong thing]
+    validations: { required: true }
+  - type: textarea
+    id: step
+    attributes:
+      label: The step, and what was on the screen
+    validations: { required: true }
+  - type: textarea
+    id: lane
+    attributes:
+      label: What the report says about the step
+      description: The lane (L0, L0h, L1, L2, L3) and the text next to it, from report.html.
+  - type: textarea
+    id: doctor
+    attributes:
+      label: understudy doctor
+      render: text
+    validations: { required: true }

@@ -1,0 +1,59 @@
+# UI tests on a self-hosted Mac. Copy to .github/workflows/ui-tests.yml and change the lines marked CHANGE.
+#
+# The Mac is set up once, by hand (docs/guide/ci.md):
+#  - Xcode and Understudy installed for the account that runs the jobs, and `understudy doctor` is happy;
+#  - the runner started from that account's logged-in session, not as a system daemon.
+name: UI tests
+on:
+  pull_request:
+  workflow_dispatch:
+
+# A pull request runs its own code on your Mac. Don't use this trigger with a self-hosted runner in a public repository.
+permissions:
+  contents: read
+
+# One job at a time: they share the simulator. This covers this repository only.
+concurrency:
+  group: ui-tests-simulator
+  cancel-in-progress: false
+
+jobs:
+  ui-tests:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 45
+    env:
+      SIMULATOR: iPhone 17                                          # CHANGE: an existing simulator
+      UNDERSTUDY_SECRET_SHOP_PASSWORD: ${{ secrets.SHOP_PASSWORD }} # CHANGE: one line per `secret:<name>` in your playbooks
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the app under test
+        run: |                                                      # CHANGE: scheme and product name
+          xcodebuild -scheme MyApp -destination "platform=iOS Simulator,name=$SIMULATOR" -derivedDataPath build/ios build
+          echo "MY_APP=$PWD/build/ios/Build/Products/Debug-iphonesimulator/MyApp.app" >> "$GITHUB_ENV"
+
+      - name: Boot the simulator and install the app
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          xcrun simctl install "$SIMULATOR" "$MY_APP"
+
+      - name: Run the playbooks
+        run: |
+          rm -rf ui-test-results
+          understudy run playbooks/*.feature.md --ci \
+            --device "$SIMULATOR" --output ui-test-results > ui-test-events.jsonl
+
+      - name: Job summary
+        if: always()
+        run: test ! -f ui-test-results/summary.md || cat ui-test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Screenshots are not masked. Use test accounts, and keep the artifacts no longer than you need them.
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: |
+            ui-test-results/
+            ui-test-events.jsonl
+          retention-days: 14

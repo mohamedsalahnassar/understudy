@@ -1,0 +1,18 @@
+# How the planner checks and satisfies state predicates without a model (format: docs/guide/prerequisites.md).
+user.logged_in:
+  probe:   { tool: shop-api.get_session, expect: { "$.logged_in": true } }
+  satisfy:
+    - { tool: shop-api.create_test_user, args: { role: "{{args.role}}" }, capture: { token: "$.token" } }
+    - { open_url: "shopfixture://session?token={{captured.token}}" }
+
+cart.items:
+  probe:   { tool: shop-api.get_cart, expect: { "$.count": "{{value}}" } }
+  satisfy:
+    - { tool: shop-api.reset_cart }
+    - { tool: shop-api.add_to_cart, args: { sku: "{{data.sku}}" }, repeat: "{{value}}" }
+
+cart.item.sku:
+  probe:   { tool: shop-api.get_cart, expect: { "$.items[0].sku": "{{value}}" } }
+  satisfy:
+    - { tool: shop-api.reset_cart }
+    - { tool: shop-api.add_to_cart, args: { sku: "{{value}}" } }
