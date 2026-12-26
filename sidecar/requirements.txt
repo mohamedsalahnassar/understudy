@@ -44,7 +44,7 @@ pyarrow==26.0.1
 pycparser==3.12
 pydantic==2.14.4
 pydantic-core==2.50.5
-pygments==2.21.0
+pygments==2.21.1
 python-dateutil==4.0.0
 python-multipart==0.0.37
 pyyaml==6.0.5
