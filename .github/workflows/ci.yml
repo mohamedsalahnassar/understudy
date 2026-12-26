@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           swift --version
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .build
           key: build-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
