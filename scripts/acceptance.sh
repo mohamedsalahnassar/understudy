@@ -10,7 +10,7 @@
 #   ORG=1                                 also run A20-A23 (organisation controls: policy refusals, signed run and tampering, two-person review, zero egress; test keys, scripts/org-checks.sh)
 #   BACKEND=1                             also run A11-A13 (shop API + ShopFixture backend checks; see docs/guide/prerequisites.md)
 #   CONTROL=1                             also run A24 (stubs, control steps, checks inside the app, prove; builds ShopFixture, with ANDROID=1 also OrderFixture)
-#   PARALLEL=1                            also run A25 (two booted simulators; ShopFixture)
+#   PARALLEL=1                            also run A25 (ShopFixture on DEVICE and DEVICE2=<udid>; without both, on any two booted simulators)
 #   CLI=<path>                            test this command instead of .build/release/understudy (A1 builds that one)
 #   SCRATCH=<dir>                         SwiftPM scratch path for A2 (default .build-acceptance)
 #   OUT=<file>                            where the write-up goes
@@ -332,14 +332,15 @@ if [[ "${ORG:-0}" == 1 ]]; then
 fi
 a24() {
   local app="$PWD/fixtures/apps/build/ShopFixture.app"; [[ -d "$app" ]] || fixtures/apps/build.sh >/dev/null || return 1
-  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" prove playbooks/shop-stubs/order-refused.feature.md --platform ios ${DEVICE:+--device $DEVICE} || return 1
+  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" prove playbooks/shop-stubs/order-refused.feature.md --platform ios ${DEVICE:+--device} ${DEVICE:+"$DEVICE"} || return 1
   [[ "${ANDROID:-0}" == 1 ]] || return 0
   local apk="$PWD/fixtures/apps/build/OrderFixture.apk"; [[ -f "$apk" ]] || fixtures/apps/build-android.sh >/dev/null || return 1
   UNDERSTUDY_APP_UNDER_TEST="$apk" "$CLI" prove playbooks/shop-stubs/order-refused-android.feature.md --platform android
 }
 a25() {
   local app="$PWD/fixtures/apps/build/ShopFixture.app"; [[ -d "$app" ]] || fixtures/apps/build.sh >/dev/null || return 1
-  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" run playbooks/fixture/{browse,login,login-error,purchase,settings,open-product}.feature.md --parallel 2 --policy offline | tee "$TMP/parallel.log"
+  local PAIR=""; [[ -z "$DEVICE" || -z "${DEVICE2:-}" ]] || PAIR="--device $DEVICE --device $DEVICE2"
+  UNDERSTUDY_APP_UNDER_TEST="$app" "$CLI" run playbooks/fixture/{browse,login,login-error,purchase,settings,open-product}.feature.md ${=PAIR:---parallel 2} --policy offline | tee "$TMP/parallel.log"
   need "[[ ${pipestatus[1]} == 0 ]]" "exit code 0" && need "(( $(grep -o '^\[[^]]*\] PASSED' "$TMP/parallel.log" | sort -u | wc -l) == 2 ))" "both devices ran tests"
 }
 [[ "${CONTROL:-0}" == 1 ]] && check A24 "Stubs, control steps and a look inside the app; the test can fail" a24
