@@ -13,6 +13,32 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 124, result.stderr)
 
 
+class PictureTests(unittest.TestCase):
+    """Screenshots only: see GHSA-rr9w-vmjp-9cg9 and the note in decode_image."""
+
+    def test_only_png_and_jpeg_are_opened(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+        import base64
+        import io
+        import server
+
+        def encoded(kind):
+            out = io.BytesIO()
+            Image.new("RGB", (40, 40)).save(out, kind)
+            return base64.b64encode(out.getvalue()).decode()
+        for kind in ("PNG", "JPEG"):
+            self.assertEqual(server.decode_image(encoded(kind))[1], (40, 40))
+        for kind in ("TIFF", "GIF", "BMP"):
+            with self.assertRaises(Exception):
+                server.decode_image(encoded(kind))
+
+    def test_image_math_is_never_used(self):
+        self.assertNotIn("ImageMath", (Path(__file__).parent / "server.py").read_text())
+
+
 class AbstainTests(unittest.TestCase):
     """The tree model may say that the target is not on this screen."""
     TREE = '@e1 text "Success"\n@e2 button "OK"'

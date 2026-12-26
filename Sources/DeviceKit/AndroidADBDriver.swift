@@ -121,7 +121,7 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
     let r = try await Shell.run([adb, "-s", info.id, "shell", "sh"], stdin: Data(("set -e\n" + script + "\n").utf8), timeout: 60)
     guard r.status == 0 else { throw UnderstudyError("android.input", "adb input failed with exit \(r.status)") }
   }
-  private static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+  static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
   private func px(_ p: Point) -> String { "\(Int((p.x * density).rounded())) \(Int((p.y * density).rounded()))" }
 
   // MARK: Snapshot

@@ -1,5 +1,6 @@
 // Runs a playbook: scenarios → steps, evidence, events, result, reports.
 import Foundation
+import DeviceKit
 import PlaybookKit
 import UnderstudyCore
 
@@ -71,6 +72,19 @@ public final class Runner: @unchecked Sendable {
     // Tools, launch arguments, the device session.
     let usesTools = ToolAccess.needed(by: playbook)
     let caller = ToolCaller(access: tools, scope: ToolScope.forRun(playbook, request: request, scenario: scenarios.first), log: log)
+    var stubs: StubServer?
+    if let config = try StubConfig(playbook.meta.extra[StubConfig.key], fill: { data.reveal(data.engineText(caller.scope.fill($0))) }) {
+      let calls = SessionLog(runDir.appendingPathComponent("stubs.jsonl"))
+      let server = try StubServer(config) { calls.write("\($0.status)", data.mask("\($0.method) \($0.path) \u{2192} \($0.by)")) }
+      try await server.start()
+      stubs = server
+      try await AppData.reachPort(server.port, from: device.info)
+      caller.scope.stubs = ["url": server.url, "port": String(server.port)]
+      log("info", "stub server on \(server.url), \(config.routes.count) \(config.routes.count == 1 ? "route" : "routes")\(config.upstream == nil ? "" : ", the rest goes to the upstream")")
+    }
+    let target = device.info
+    defer { if let s = stubs { s.stop(); Task { await AppData.leavePort(s.port, from: target) } } }
+    caller.own = { [stubs] in try await AppTools.call($0, $1, app: appId, device: target, stubs: stubs) }
     state.launchArguments = (playbook.meta.launchArguments ?? []).map(caller.scope.fill)
     state.launchEnvironment = caller.scope.fill(playbook.meta.launchEnvironment ?? [:])
     let sessionKey = PrerequisiteSession.key(device: device.info.id, app: appId, arguments: state.launchArguments, environment: state.launchEnvironment)
@@ -146,10 +160,16 @@ public final class Runner: @unchecked Sendable {
         }
         needsLaunch = false
       }
+      let omitted = request.omitLastAction == true ? Prover.lastAction(sc.steps) : nil
       for (position, step) in sc.steps.enumerated() {
         index += 1
         let display = data.displayText(step.text)
         var r = StepResult(index: index, keyword: Self.keyword(step.keyword), text: display, line: step.line, status: .skipped)
+        if position == omitted {
+          r.message = Prover.omittedNote
+          steps.append(r); events.emit(.stepFinished(r))
+          continue
+        }
         if blocked == nil, status == .passed, !fatal, launchFailure == nil,
            let special = await typedStep(step, display: display, state: state, caller: caller, index: index, runDir: runDir) {
           // A typed backend check or a capture: no lane decides it.
@@ -254,7 +274,13 @@ public final class Runner: @unchecked Sendable {
     if blocked == nil, !(earlyLaunchFailure != nil) {
       for p in Planner.predicates(playbook.meta.invalidates ?? [], caller.scope) { PrerequisiteSession.shared.invalidate(p, in: sessionKey) }
       if overall == .passed {
+        // A fact nobody can probe is only as good as the last test: one that ran without needing it may have ended it.
+        if depth == 0 {
+          PrerequisiteSession.shared.keep(in: sessionKey) { f in tools.recipes[f.name]?.probe != nil || requires.contains { PrerequisiteSession.same(f, $0) } }
+        }
         for p in Planner.predicates(playbook.meta.provides, caller.scope) where ToolScope.unfilled(p.raw).isEmpty { PrerequisiteSession.shared.add(p, in: sessionKey) }
+      } else if depth == 0 {
+        PrerequisiteSession.shared.keep(in: sessionKey) { tools.recipes[$0.name]?.probe != nil }
       }
     }
     if request.expectZeroModelCalls, calls > 0 {
@@ -338,7 +364,12 @@ public final class Runner: @unchecked Sendable {
       if let tool = a.tool {
         let check = await TypedCheck.tool(a, tool: tool, caller: caller, timing: timing)
         r.resolvedBy = "tool: \(tool)"
-        r.toolCalls = check.calls
+        r.toolCalls = AppTools.isOwn(tool) ? check.calls.map { c in
+          // The app's own data: enough of it to understand the verdict, no more.
+          var c = c; c.argumentsJSON = data.mask(c.argumentsJSON); c.error = c.error.map(data.mask)
+          c.resultJSON = c.resultJSON.map(data.mask).flatMap { $0.count > 1000 ? nil : $0 }
+          return c
+        } : check.calls
         switch check.verdict {
         case .met:
           r.message = data.mask("\(tool) confirms [\(ref.id)]" + (check.calls.count > 1 ? " after \(check.calls.count) calls" : ""))

@@ -55,7 +55,7 @@ public struct ToolAccess: @unchecked Sendable {
   /// Whether the playbook asks for anything this access provides (else a missing catalogue is no news).
   static func needed(by p: Playbook) -> Bool {
     !p.meta.requires.isEmpty || !(p.meta.setup ?? []).isEmpty || !(p.meta.teardown ?? []).isEmpty
-      || (p.meta.assertions ?? [:]).values.contains { $0.tool != nil }
+      || (p.meta.assertions ?? [:]).values.contains { $0.tool.map { !AppTools.isOwn($0) } ?? false }
   }
 }
 
@@ -80,6 +80,8 @@ struct ToolScope {
   var examples: [String: String] = [:]
   var args: [String: String] = [:]
   var value: String?
+  /// Where the stub server of this run listens (`{{stubs.url}}`, `{{stubs.port}}`).
+  var stubs: [String: String] = [:]
 
   private static let braces = try! NSRegularExpression(pattern: #"\{\{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*\}\}"#)
   private static let angles = try! NSRegularExpression(pattern: #"<([A-Za-z_][A-Za-z0-9_-]*)>"#)
@@ -93,6 +95,7 @@ struct ToolScope {
     case "captured": return captured[parts[1]]
     case "args": return args[parts[1]]
     case "examples", "example": return examples[parts[1]]
+    case "stubs": return stubs[parts[1]]
     default: return nil
     }
   }
@@ -152,6 +155,10 @@ enum ToolJSON {
     }
     let d = (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
     return String(decoding: d, as: UTF8.self)
+  }
+
+  static func text(_ o: Any) -> String {
+    String(decoding: (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8), as: UTF8.self)
   }
 
   static func parse(_ text: String?) -> Any? {
@@ -272,6 +279,9 @@ final class PrerequisiteSession: @unchecked Sendable {
     let family = p.name.split(separator: ".").first.map(String.init) ?? p.name
     lock.withLock { facts[key]?.removeAll { $0.name == p.name || $0.name.hasPrefix(family + ".") || $0.name == family } }
   }
+
+  /// Keeps only what `stays` says. Another test may have signed out or emptied the cart without saying so.
+  func keep(in key: String, where stays: (Predicate) -> Bool) { lock.withLock { facts[key]?.removeAll { !stays($0) } } }
 
   func clear(_ key: String) { lock.withLock { facts[key] = nil } }
   func clearAll() { lock.withLock { facts = [:] } }

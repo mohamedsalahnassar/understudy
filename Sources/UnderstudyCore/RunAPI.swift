@@ -28,6 +28,7 @@ public struct RunRequest: Codable, Sendable {
   public var toolEnvironment: String?   // Environment profile (nil: the playbook's `env:`, else the first profile)
   public var approvedTools: [String]?   // Tools listed under `confirm:` that this run may call (`--approve`)
   public var assumedPredicates: [String]? // Facts declared already true for this run (`--assume`); the planner records them as cached and does not probe or satisfy them
+  public var omitLastAction: Bool?      // true leaves out each scenario's last action before its checks: a test worth having fails then (`prove`)
   public init(playbookPath: String, deviceId: String? = nil, platform: Platform? = nil, policy: ModelPolicy = .local,
               useMemory: Bool = true, recordMemory: Bool = true, outputRoot: String, memoryRoot: String,
               scenarioFilter: String? = nil, tagFilter: [String] = [], data: [String: String] = [:],

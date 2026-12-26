@@ -55,7 +55,8 @@ Satisfied predicates are remembered per device + app + launch arguments for as l
 MCP server, one `run` of several playbooks in process). They are forgotten when the app is launched
 with `reset`, and when a playbook's `invalidates` names them: invalidating `cart.has_items` forgets every `cart.…`
 fact. A playbook that passes adds its `provides` (a new value replaces the old one: `cart.items == 0` replaces
-`cart.items == 1`). Nothing is kept on disk: an app relaunched by another process may have forgotten a login.
+`cart.items == 1`). A fact without a probe is also forgotten when a playbook that doesn't require it has run, because
+nobody can tell what that one did, and when a playbook fails. Give a recipe a `probe` to keep it. Nothing is kept on disk: an app relaunched by another process may have forgotten a login.
 
 ## Recipes: `.suite/prerequisites.yaml`
 

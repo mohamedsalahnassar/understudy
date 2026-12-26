@@ -353,6 +353,9 @@ private func json(_ s: String) -> [String: Any] { (try? JSONSerialization.jsonOb
     #expect(s.catalog.count("api.get_cart") == first + 1)
     let needsOrder = try s.file("after", Suite.meta("after", "requires: [\"order.placed\"]"), steps: ["Then I should see \"WEBDRIVER\""])
     #expect(try await s.run(needsOrder).plan?.items.first?.strategy == .cached)
+    // A test that says nothing about the order ran in between: nobody knows any more.
+    _ = try await s.run(try s.file("other", Suite.meta("other", ""), steps: ["Then I should see \"WEBDRIVER\""]))
+    #expect(try await s.run(needsOrder).plan?.items.first?.strategy != .cached)
   }
 
   @Test func exitCodePrecedence() {

@@ -390,7 +390,8 @@ def decode_image(b64, max_side=None):
 
     try:
         data = base64.b64decode(b64, validate=False)
-        image = Image.open(io.BytesIO(data))
+        # Screenshots are PNG or JPEG. Pillow's other readers have had more faults, so nothing reaches them.
+        image = Image.open(io.BytesIO(data), formats=("PNG", "JPEG"))
         image.load()
     except (binascii.Error, ValueError, OSError) as e:
         raise BadRequest(f"image_b64 is not a readable image: {e}")

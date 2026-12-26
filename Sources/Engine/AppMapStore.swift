@@ -64,6 +64,7 @@ public final class AppMapStore: @unchecked Sendable {
   private let root: URL
   private let lock = NSLock()
   private var map: AppMap
+  private var start: AppMap   // as it was read, so that saving adds to what other runs saved since
   private var last: String?   // screen the previous observation was on
 
   public static func url(root: URL, appId: String, platform: Platform) -> URL {
@@ -76,6 +77,7 @@ public final class AppMapStore: @unchecked Sendable {
     url = Self.url(root: root, appId: appId, platform: platform)
     let stored = (try? Data(contentsOf: url)).flatMap { try? EngineJSON.decoder().decode(AppMap.self, from: $0) }
     map = stored ?? AppMap(appId: appId, platform: platform)
+    start = map
   }
 
   /// Every map stored under `root`, one per app and platform.
@@ -136,8 +138,39 @@ public final class AppMapStore: @unchecked Sendable {
   public func save() throws {
     try lock.withLock {
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      // Several devices can be testing the same app.
+      let fd = open(url.path + ".lock", O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+      if fd >= 0 { flock(fd, LOCK_EX) }
+      defer { if fd >= 0 { close(fd) } }
+      if let now = (try? Data(contentsOf: url)).flatMap({ try? EngineJSON.decoder().decode(AppMap.self, from: $0) }) { map = Self.merge(map, since: start, into: now) }
       try EngineJSON.encoder(pretty: true).encode(map).write(to: url, options: .atomic)
+      start = map
     }
+  }
+
+  /// `now` is what the file holds, `mine` grew out of `start`.
+  static func merge(_ mine: AppMap, since start: AppMap, into now: AppMap) -> AppMap {
+    var out = now
+    for s in mine.screens {
+      let before = start.screens.first { $0.id == s.id }?.visits ?? 0
+      if let i = out.screens.firstIndex(where: { $0.id == s.id }) {
+        out.screens[i].visits += s.visits - before
+        if s.lastSeen > out.screens[i].lastSeen { out.screens[i].lastSeen = s.lastSeen; out.screens[i].screenshotPath = s.screenshotPath ?? out.screens[i].screenshotPath }
+      } else {
+        var new = s, n = 2
+        while out.screens.contains(where: { $0.name == new.name }) { new.name = "\(s.name) (\(n))"; n += 1 }
+        out.screens.append(new)
+      }
+    }
+    for e in mine.edges {
+      func same(_ x: AppMapEdge) -> Bool { x.from == e.from && x.to == e.to && x.action == e.action }
+      let before = start.edges.first(where: same)?.count ?? 0
+      if let i = out.edges.firstIndex(where: same) {
+        out.edges[i].count += e.count - before
+        if e.lastSeen > out.edges[i].lastSeen { out.edges[i].lastSeen = e.lastSeen; out.edges[i].label = e.label }
+      } else { out.edges.append(e) }
+    }
+    return out
   }
 
   /// Copies the screenshot next to the map (run folders get deleted). Returns the path relative to the project.

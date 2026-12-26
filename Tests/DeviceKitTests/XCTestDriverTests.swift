@@ -80,3 +80,13 @@ private func node(_ type: Int, _ parent: Int, _ label: String? = nil, id: String
   #expect(field(["c": "UITextField"]) && field(["c": "RCTUITextField"]))
   #expect(!field(["c": "UITextView"]) && !field([:]))
 }
+
+@Test func aSwitchIsTouchedOnTheSwitch() {
+  let nodes = [
+    node(1, -1, nil, 0, 0, 402, 874),
+    node(40, 0, "Notifications", value: "1", 20, 180, 362, 28), node(40, 1, nil, value: "1", 319, 180, 63, 28),   // SwiftUI: the row, and the real one in it
+    node(40, 0, "Dark mode", value: "0", 20, 240, 362, 30),
+    node(40, 0, nil, id: "plain", value: "0", 300, 300, 51, 31),
+  ]
+  #expect(XCTree.knobs(nodes) == [1: Point(x: 350.5, y: 194), 3: Point(x: 354, y: 255)])
+}

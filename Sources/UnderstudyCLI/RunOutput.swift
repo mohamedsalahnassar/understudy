@@ -35,10 +35,24 @@ final class RunOutput: RunEventSink, @unchecked Sendable {
     if self.json { signal(SIGPIPE, SIG_IGN) }
   }
 
-  func emit(_ e: RunEvent) {
+  /// The playbooks as they were given: with several devices they end in another order.
+  var order: [String] = []
+
+  func emit(_ e: RunEvent) { emit(e, device: nil) }
+  /// `device` tells the lines of parallel runs apart.
+  func emit(_ e: RunEvent, device: DeviceInfo?) {
     if case let .log(level, m) = e, level == "error" { lock.withLock { lastError = m } }
-    if json { print(e) }
-    if let l = EventFormat.line(e) { text(l) }
+    if json {
+      if let device, var o = (try? EngineJSON.encoder().encode(e)).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] {
+        o["device"] = device.id
+        if let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) { lock.withLock { say(String(decoding: d, as: UTF8.self)) } }
+      } else { print(e) }
+    }
+    if let l = EventFormat.line(e) { text(l, device: device) }
+  }
+  func text(_ s: String, device: DeviceInfo?) {
+    guard let device else { return text(s) }
+    text(s.split(separator: "\n", omittingEmptySubsequences: true).map { "[\(device.name)] \($0)" }.joined(separator: "\n"))
   }
 
   /// For people.
@@ -86,7 +100,12 @@ final class RunOutput: RunEventSink, @unchecked Sendable {
   /// Returns the exit code, which turns into 2 if the reports a CI job relies on can't be written.
   func close(exitCode: Int32) -> Int32 {
     guard json else { return exitCode }
-    let (entries, results, lastError) = lock.withLock { (self.entries, self.results, self.lastError) }
+    var (entries, results, lastError) = lock.withLock { (self.entries, self.results, self.lastError) }
+    func place(_ p: String) -> Int { order.firstIndex(of: p) ?? order.count }
+    if !order.isEmpty {
+      entries = entries.enumerated().sorted { (place($0.element.playbook), $0.offset) < (place($1.element.playbook), $1.offset) }.map(\.element)
+      results = results.enumerated().sorted { (place($0.element.0.playbookPath), $0.offset) < (place($1.element.0.playbookPath), $1.offset) }.map(\.element)
+    }
     var code = exitCode
     var s = Summary(status: .passed, exitCode: code, runs: entries, error: entries.compactMap(\.error).first { $0 != CIGate.sibling })
     if let ciFolder {
