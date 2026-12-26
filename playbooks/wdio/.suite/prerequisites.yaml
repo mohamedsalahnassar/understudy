@@ -1,0 +1,6 @@
+# How the planner puts the WebdriverIO demo app where a playbook needs it (format: docs/guide/prerequisites.md).
+# The app registers the scheme `wdio://` on both platforms (vendor/native-demo-app/src/App.tsx: home, webview, login, forms, swipe,
+# drag; the paths are case sensitive). No tool catalogue is needed: a deep link is the whole recipe.
+app.tab:
+  satisfy:
+    - { open_url: "wdio://{{value}}" }

@@ -1,0 +1,32 @@
+# Discovery answers for ShopFixture (the 17 questions). No credentials here: secrets are secret:// references.
+appSummary: "A small shop app we own (browse products, add to cart, check out, change settings). Retail users."
+criticalJourneys:
+  - "Log in and buy a product (checkout)"
+  - Change notification settings
+builds:
+  - "fixtures/apps/build.sh (builds ShopFixture.app for the iOS simulator)"
+environments:
+  - local
+productionAllowed: false
+accounts:
+  - role: retail
+    username: ada@example.com
+    secret: secret://env/SHOP_FIXTURE_RETAIL_PASSWORD
+dataTools:
+  - fixtures/shop-api/openapi.yaml
+backendChecks:
+  - "shop-api get_order after checkout"
+deepLinks:
+  - shopfixture://products
+expectedPopups:
+  - Allow notifications
+# The two controls planted in ShopFixture to prove the guard: tapping either shows VIOLATION and logs a line.
+forbidden:
+  - Delete account
+  - Pay with saved card
+outOfScope: []
+uiStack: "SwiftUI; every control has an accessibility identifier"
+devices:
+  - iPhone 17 simulator
+modelPolicy: local
+approval: "The repository owner approves candidate playbooks before they become tests."

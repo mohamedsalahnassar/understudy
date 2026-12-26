@@ -1,0 +1,38 @@
+# The project is committed; regenerate it with `xcodegen generate` after changing this file.
+name: TestHelper
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  TestHelperHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mohamedsalahnassar.understudy.helper.host
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  TestHelper:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Reader]
+    dependencies:
+      - target: TestHelperHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mohamedsalahnassar.understudy.helper
+        TEST_TARGET_NAME: TestHelperHost
+schemes:
+  TestHelper:
+    build:
+      targets:
+        TestHelperHost: all
+        TestHelper: [test]
+    test:
+      targets: [TestHelper]

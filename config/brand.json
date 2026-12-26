@@ -1,0 +1,11 @@
+{
+  "_comment": "The product's name and ids. After a change run scripts/rebrand.sh; nothing else hard-codes them.",
+  "productName": "Understudy",
+  "version": "0.1.0-beta.1",
+  "tagline": "Your UI tests, learned by heart.",
+  "cliName": "understudy",
+  "bundleIdentifier": "io.github.mohamedsalahnassar.understudy",
+  "workDirName": ".understudy",
+  "playbookExtension": ".feature.md",
+  "supportDirName": "Understudy"
+}

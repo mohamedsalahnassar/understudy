@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>io.github.mohamedsalahnassar.understudy.profile.policy</string>
+  <key>PayloadUUID</key><string>1E7E020D-E6D8-485D-9AEC-1B17785572B1</string>
+  <key>PayloadDisplayName</key><string>Understudy: organisation policy (sample)</string>
+  <key>PayloadDescription</key><string>Sample. Delivers the signed org policy as managed preferences; macOS writes it to /Library/Managed Preferences/io.github.mohamedsalahnassar.understudy.plist. Put your signed policy JSON in OrgPolicy.</string>
+  <key>PayloadOrganization</key><string>YOUR ORGANISATION</string>
+  <key>PayloadScope</key><string>System</string>
+  <key>PayloadRemovalDisallowed</key><false/>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <!-- A payload whose type is the app's preference domain: macOS stores its keys as managed preferences
+           for that domain. OrgPolicy is the SignedDocument JSON text, kept exactly as signed; OrgPolicyKeys lists the trusted public keys. Both are placeholders here. -->
+      <key>PayloadType</key><string>io.github.mohamedsalahnassar.understudy</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>io.github.mohamedsalahnassar.understudy.profile.policy.prefs</string>
+      <key>PayloadUUID</key><string>02D4C79F-175E-475A-B1A3-EF69C5A36D91</string>
+      <key>PayloadDisplayName</key><string>Understudy: OrgPolicy</string>
+      <key>OrgPolicy</key><string>__SIGNED_ORG_POLICY_JSON__</string>
+      <!-- Public keys (base64, raw Ed25519) that may sign the policy. Without a key here the app looks for
+           org-policy-keys/ next to a policy file instead, so a managed policy needs the key in this payload. -->
+      <key>OrgPolicyKeys</key>
+      <array>
+        <string>__ORG_POLICY_PUBLIC_KEY_BASE64__</string>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>

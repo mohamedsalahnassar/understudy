@@ -1,0 +1,2 @@
+# The wdio suite uses no tools, only deep-link recipes (prerequisites.yaml). An empty catalogue keeps the planner from warning about a missing one.
+sources: []

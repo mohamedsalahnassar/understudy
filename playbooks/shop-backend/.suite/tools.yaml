@@ -1,0 +1,30 @@
+# Tool catalogue for the shop-backend suite. Paths are relative to this suite folder (the one holding .suite/).
+# Needs in the environment: SHOP_FIXTURE_ADMIN_TOKEN (any string; the API defaults to "fixture-admin-token")
+# and SHOP_FIXTURE_CARD (a fake card number). scripts/ci-local.sh exports both.
+environments:
+  local: { base_url: "http://127.0.0.1:8790" }
+
+sources:
+  - openapi: ../../fixtures/shop-api/openapi.yaml
+    name: shop-api
+    allow: [create_test_user, get_session, reset_cart, add_to_cart, get_cart, get_order, cancel_order, set_faults]
+    auth: { bearer: "secret://env/SHOP_FIXTURE_ADMIN_TOKEN" }
+  - mcp:
+      name: orders-mcp
+      command: python3
+      args: ["-I", "../../fixtures/shop-api/orders_mcp.py"]
+      tools: [get_order, get_latest_email]
+  - script:
+      name: seed-loyalty
+      run: "python3 -I ../../fixtures/shop-api/seed_loyalty.py"
+      inputs: { user: string, points: int }
+      outputs: { balance: int }
+      mutating: true
+
+policy:
+  read_only_by_default: true
+  mutating_requires: ["env in (local)"]      # the mutating fixture tools run in `local` only
+  deny: ["*.delete_*"]
+  confirm: ["shop-api.cancel_order"]
+  ci_preapproved: ["shop-api.cancel_order"]
+  audit: { sink: local-jsonl }

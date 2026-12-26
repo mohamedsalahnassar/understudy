@@ -1,0 +1,13 @@
+;; Zero-egress sandbox: the engine process and every child it starts may use loopback and local Unix sockets
+;; only. The simulator and the app under test run outside it. Applied by scripts/zero-egress.sh.
+(version 1)
+(allow default)
+(deny network*)
+;; Connect to services on this Mac (the shop fixture on 127.0.0.1:8790, the MLX sidecar on 127.0.0.1:8765).
+;; Note: `(allow network* (local ip "localhost:*"))` would also let outbound connections through; only bind and inbound are allowed by local address.
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+;; Local Unix sockets (XPC helpers, logging), except the DNS resolver: name lookups would leave the Mac through mDNSResponder.
+(allow network-outbound (remote unix-socket))
+(deny network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))
