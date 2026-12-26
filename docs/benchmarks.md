@@ -30,6 +30,18 @@ since**, so the score stays as it was measured.
 
 **Limits:** one run for each app, and one reviewer, who is the author.
 
+## An agent that verifies its own change
+
+Claude Sonnet 5.6 in Claude Code got our small shop app with its playbooks, and one ordinary request: rename the cart button, and allow at most five of
+each product. Nobody mentioned tests (26 December 2026).
+
+- It took up the skill `understudy-verify` by itself, ran the purchase test, changed the app, and ran it again.
+- It amended the test that names the button, and wrote one for the limit: five are fine, the sixth is refused, the total stays at five. `prove` accepted it.
+- Its report said what it had not run.
+- **5 minutes 17 seconds, $0.45** at list prices, for everything, the code included.
+
+**Limits:** one run, on our own demo app.
+
 ## A login, first time and from memory
 
 The [quickstart](guide/quickstart.md) login of the WebdriverIO demo app, without a simulator window (26 December 2026). The time includes starting the app,

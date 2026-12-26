@@ -28,14 +28,15 @@ Use the tools of the `understudy` MCP server, or the same commands in the termin
    request, never from the code you are about to write.** If the request leaves it open, ask.
 2. Find the playbooks of that part of the app (`list_playbooks`, or search for the screen's texts) and read them. They tell you what must
    stay true.
-3. Run them on the unchanged app. One that already fails is not your doing: tell the user, and don't count it against your change later.
+3. Run them on the unchanged app, built from the code as it is now. One that already fails is not your doing: tell the user, and don't count it against your change later.
 
 No simulator or emulator, or the app can't be built? Say so now. Don't replace the run with reading.
 
 ## 2. Change the app
 
-Build it and install the **new** build on the device. Most "strange" results are the old build still running. For a playbook with `reset`,
-set `UNDERSTUDY_APP_UNDER_TEST` to the new `.app`, or it is put back.
+Build it and put the **new** build on the device. Most "strange" results are the old build still running. With `UNDERSTUDY_APP_UNDER_TEST` set to
+the new `.app` or `.apk` (the project's `.mcp.json` may do so already), a playbook with `reset` installs that build itself. For the others, install it
+first: `xcrun simctl install <device> <app>` or `adb install -r <apk>`.
 
 Give new controls an accessibility name. Without one, neither the test nor a blind person can use them.
 

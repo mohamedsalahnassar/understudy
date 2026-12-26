@@ -66,6 +66,8 @@ An agent that writes the code and the test can make both agree on something wron
 **What this doesn't do.** The rules about *when* a check may change are instructions to the agent, not a lock; that is why the changes are printed. `affected` matches texts and files, so it can
 miss a test whose words didn't change. And `prove` shows that a test notices when its last action is missing, not that it checks the right thing. That stays your question.
 
+How one real run went: [benchmarks](../benchmarks.md#an-agent-that-verifies-its-own-change).
+
 ## `affected` finds more if you tell it more
 
 It matches on its own when a text in a playbook changes in the code. For the rest, name the code a playbook answers for:
