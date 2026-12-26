@@ -24,6 +24,8 @@ jobs:
       - run: swift build --build-tests
       - run: swift test --skip-build --no-parallel     # the runner is small; in parallel, tests with a time limit starve
         timeout-minutes: 10
+      - run: python3 -m unittest test_server        # the model server, without a model
+        working-directory: sidecar
       - name: The command line starts and reads the playbooks
         run: |
           swift run --skip-build understudy --version
@@ -31,12 +33,11 @@ jobs:
 
   files:
     name: Generated files and links
-    runs-on: macos-26
+    runs-on: ubuntu-latest      # nothing here needs a Mac, and those can be scarce
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -q zsh
       - run: scripts/gen-design.py --check
       - run: scripts/rebrand.sh --check
       - run: scripts/check-links.py
-      - run: python3 -m unittest test_server        # the model server, without a model
-        working-directory: sidecar
