@@ -13,6 +13,9 @@ Code: `Sources/ModelKit/` and `sidecar/`. `Sources/Engine/Factory.swift` picks t
 `HeuristicDecider` needs no model and always goes first. The wording it reads is in
 [`step-phrasebook.md`](../../skills/understudy-import/references/step-phrasebook.md); change both together.
 
+The models are in the support folder under `models/`, installed by `scripts/setup-models.sh` from the release `models-1`. `scripts/model-lock.py` packs that release from the models on this Mac and writes
+`config/models.lock.json`; publishing is [by hand](releasing.md#new-models).
+
 ## The model server
 
 `sidecar/server.py` (Python, [mlx-vlm](https://github.com/Blaizzy/mlx-vlm)) is started when a run first needs a local model, and exits with its parent or after 15 idle minutes.

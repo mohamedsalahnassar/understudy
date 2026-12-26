@@ -66,6 +66,22 @@ public struct Toolbox: Sendable {
             "scenario": text("Only scenarios whose name contains this text."),
             "assume": .object(["type": "array", "items": .object(["type": "string"]), "description": "Prerequisites to treat as already true, e.g. [\"logged-in\"]: the planner neither probes nor satisfies them. Use it when the run starts from a known state."])],
            required: ["path"], readOnly: false, destructive: true) { a, progress in try await runPlaybook(a, progress) },
+      tool("affected_playbooks", "Playbooks a change may touch", """
+        Compares the working folder with the main branch and lists the playbooks the change may touch, with reasons and the steps likely to fail; \
+        changed app files that no playbook answers for; new texts no playbook names; and every check that was added to or removed from a playbook. \
+        Call it before you say that a change to the app is done. It is a list to start from: you know what you changed.
+        """,
+           ["base": text("Branch or commit to compare with. Default: where this branch left the main branch.")]) { a, _ in try affected(a) },
+      tool("prove_playbook", "Prove a playbook", """
+        Tests the test: it must pass twice from a clean start without a model, and it must fail when its last action is left out. \
+        Use it on every playbook you wrote or whose checks you changed. `proven` false with canFail `no` means that the test would pass although the app is broken: \
+        give it a better check. Takes about three runs. It drives the simulator or emulator and may reset the data of the app under test.
+        """,
+           ["path": text("The playbook, relative to the project."),
+            "platform": text("Default: the playbook's first platform.", oneOf: platforms),
+            "device": text("Device id or name. Default: the first booted device."),
+            "scenario": text("Only scenarios whose name contains this text.")],
+           required: ["path"], readOnly: false, destructive: true) { a, _ in try await prove(a) },
       tool("get_run", "Get a run", "Returns the result of an earlier run: status, every step and the paths of the reports.",
            ["id": text("The run id, from run_playbook or list_runs.")], required: ["id"]) { a, _ in try getRun(a) },
       tool("list_runs", "List runs", "Lists earlier runs of the project, newest first.",
@@ -124,13 +140,14 @@ public struct Toolbox: Sendable {
   private func describe(_ url: URL, steps: Bool) -> JSONValue {
     var out: [String: JSONValue] = ["path": .string(relative(url))]
     do {
-      let p = try PlaybookParser.parse(fileAt: url), errors = PlaybookValidator.validate(p)
+      let p = try PlaybookParser.parse(fileAt: url), errors = RunSession.problems(p)
       out["id"] = .string(p.meta.id)
       out["title"] = .string(p.meta.title ?? p.featureName)
       out["platforms"] = .array(p.meta.platforms.map { .string($0.rawValue) })
       out["tags"] = .array(p.meta.tags.map { .string($0) })
       out["scenarios"] = .array(p.scenarios.map { steps ? ["name": .string($0.name), "steps": .int($0.steps.count)] : .string($0.name) })
       out["valid"] = .bool(errors.isEmpty)
+      out["proof"] = .string(Prover.standing(of: p, workDir: root.appendingPathComponent(Brand.workDirName)).rawValue)
       if !errors.isEmpty { out["errors"] = .array(errors.map { .string($0) }) }
       if let draft = ImportTodos.problem(in: p) { out["warnings"] = [.string(draft)] }
     } catch { out["valid"] = false; out["errors"] = [.string("\(error)")] }
@@ -141,6 +158,28 @@ public struct Toolbox: Sendable {
     let u = try existing(a["path"]?.string ?? "")
     guard u.lastPathComponent.hasSuffix(Brand.playbookExtension) else { throw UnderstudyError("file", "\(relative(u)) is not a \(Brand.playbookExtension) file") }
     return u
+  }
+
+  // MARK: Changes to the app
+
+  private func affected(_ a: JSONValue) throws -> JSONValue {
+    let i = try ImpactFinder.run(root: root, base: a["base"]?.string)
+    return try JSONValue.parse(EngineJSON.encoder().encode(i))
+  }
+
+  private func prove(_ a: JSONValue) async throws -> JSONValue {
+    let url = try playbook(a)
+    _ = try RunSession.loadPlaybook(url.path, strict: true)
+    guard busy.take() else { throw UnderstudyError("busy", "another run of this server is still going on; wait for it, or cancel it") }
+    defer { busy.release() }
+    var args = ["prove", url.path, "--json", "--project=\(root.path)"]
+    for key in ["platform", "device", "scenario"] { if let v = a[key]?.string { args.append("--\(key)=\(v)") } }
+    await desk?.release()
+    let out = try await command.run(args) { _ in }
+    guard let v = out.stdout.lazy.compactMap({ try? JSONValue.parse(Data($0.utf8)) }).last(where: { $0["proven"] != nil }) else {
+      throw UnderstudyError("prove", out.stderr.isEmpty ? "no answer (exit code \(out.status))" : out.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+    return v
   }
 
   // MARK: Runs

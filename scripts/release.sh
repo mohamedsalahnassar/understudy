@@ -47,6 +47,7 @@ cp "$SRC/LICENSE" "$SRC/CHANGELOG.md" "$P/"
     f=("$WORK/build/checkouts/$d"/LICENSE*(N)); echo; echo "== $d"; echo; cat "$f[1]"
   done
 } > "$P/THIRD-PARTY-NOTICES.txt"
+cp -R "$SRC/config/model-notices" "$P/config/"
 sed -e "s|__CLI__|$CLI|g; s|__VERSION__|$VERSION|g; s|__URL__|$URL|g; s|__PREFIX__|$PREFIX|g; s|__NAME__|$NAME|g" "$SRC/scripts/release/install.sh" > "$P/install.sh"
 chmod +x "$P/install.sh"
 

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 OUT=build/ShopFixture.app
 rm -rf "$OUT"; mkdir -p "$OUT"
 xcrun --sdk iphonesimulator swiftc -parse-as-library -O -target arm64-apple-ios17.0-simulator \
-  -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" ShopFixture/*.swift -o "$OUT/ShopFixture"
+  -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" ShopFixture/*.swift -lsqlite3 -o "$OUT/ShopFixture"
 cat > "$OUT/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -50,7 +50,10 @@ public final class MLXSidecar: @unchecked Sendable {
   static let treeModelName = "Qwen3-VL-2B-Instruct-4bit"
   static let visionModelName = "MAI-UI-2B-4bit"
 
-  public let port: Int
+  /// 8765 unless something else is asked for. When another run on this Mac has its server there, this one takes a free port.
+  public var port: Int { lock.withLock { currentPort } }
+  private var currentPort: Int
+  private let mayMove: Bool
   private let environment: [String: String]
   private let session: URLSession
   private let lock = NSLock()
@@ -64,7 +67,8 @@ public final class MLXSidecar: @unchecked Sendable {
   public init(port: Int? = nil, environment: [String: String] = ProcessInfo.processInfo.environment,
               session: URLSession? = nil) {
     self.environment = environment
-    self.port = port ?? ModelEnv.value("SIDECAR_PORT", in: environment).flatMap(Int.init) ?? 8765
+    let asked = port ?? ModelEnv.value("SIDECAR_PORT", in: environment).flatMap(Int.init)
+    currentPort = asked ?? Self.usualPort; mayMove = asked == nil
     if let session {
       self.session = session
     } else {
@@ -153,7 +157,31 @@ public final class MLXSidecar: @unchecked Sendable {
     try await task.value
   }
 
+  static let usualPort = 8765
+
+  /// Whether a server could listen there now. 0 asks the system for a free port. Returns the port, or nil if it is taken.
+  static func free(_ port: Int) -> Int? {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    var yes: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+    var a = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    a.sin_len = UInt8(size); a.sin_family = sa_family_t(AF_INET); a.sin_port = in_port_t(UInt16(port)).bigEndian; a.sin_addr.s_addr = inet_addr("127.0.0.1")
+    return withUnsafeMutablePointer(to: &a) {
+      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, size) == 0 && getsockname(fd, $0, &size) == 0 }
+    } ? Int(UInt16(bigEndian: a.sin_port)) : nil
+  }
+
   private func start() async throws {
+    do { try await launch() } catch {
+      // Two runs that start together both find the usual port free, and one of them loses it.
+      guard mayMove, lock.withLock({ process?.isRunning != true && currentPort == Self.usualPort }), Self.free(Self.usualPort) == nil else { throw error }
+      try await launch()
+    }
+  }
+
+  private func launch() async throws {
     // Org policy lock: local models (starting or reusing the server) only when the cap is local or above.
     try Egress.require(.process, PolicyEgressGate.sidecar, component: "ModelKit.MLXSidecar")
     if let h = await health() {
@@ -171,6 +199,7 @@ public final class MLXSidecar: @unchecked Sendable {
     if lock.withLock({ process?.isRunning == true }) {
       throw UnderstudyError("sidecar", "the existing child did not authenticate")
     }
+    if mayMove, Self.free(port) == nil, let other = Self.free(0) { lock.withLock { currentPort = other } }
     let log = try openLog()
     let p = Process()
     p.executableURL = URL(fileURLWithPath: pythonPath)

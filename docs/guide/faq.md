@@ -40,6 +40,8 @@ They do take processor time.
 
 **Do I need an app window?** No. You talk to your coding agent, or use the command line; you review on a page in your browser.
 
-**Can several tests run at once on one Mac?** Not supported.
+**Can several tests run at once?** Yes, on several simulators or emulators, and over several Macs: [`--parallel` and `--shard`](running.md#several-at-the-same-time).
 
-**Does it replace Appium or XCUITest?** Not today. Use it beside your suite and compare verdicts.
+**Can I use it while an agent works on my app?** That is what it is best at: [Let your agent prove its work](verify-with-your-agent.md).
+
+**Does it replace Appium or XCUITest?** For many journeys on a simulator it can; for real phones, no. [The comparison](../comparison.md) says when to take which. Try it beside your suite and compare verdicts.

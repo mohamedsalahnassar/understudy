@@ -146,6 +146,7 @@ enum FrontMatter {
           guard let p = Platform(rawValue: $0.lowercased()) else { throw fail(line, "unknown platform \"\($0)\" (use ios or android)") }
           return p
         }
+      case "stubs" where value.scalar == nil: meta.extra[key] = typedJSON(value)       // an answer's numbers must stay numbers
       default:
         meta.extra[key] = value.scalar?.string ?? json(value)
       }
@@ -298,6 +299,16 @@ enum FrontMatter {
       out[id] = a
     }
     return out
+  }
+
+  /// As `json`, but plain numbers, true, false and null keep their type.
+  private static func typedJSON(_ n: Node) -> String {
+    if let m = n.mapping { return "{" + m.map { key, v in jsonText(key.scalar?.string ?? "") + ":" + typedJSON(v) }.joined(separator: ",") + "}" }
+    if let s = n.sequence { return "[" + s.map(typedJSON).joined(separator: ",") + "]" }
+    return jsonLiteral(n)
+  }
+  private static func jsonText(_ s: String) -> String {
+    (try? JSONSerialization.data(withJSONObject: s, options: [.fragmentsAllowed, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
   }
 
   private static func json(_ node: Node) -> String {

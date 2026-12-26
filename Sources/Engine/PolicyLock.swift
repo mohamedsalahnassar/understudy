@@ -7,6 +7,8 @@ import ToolKit
 import UnderstudyCore
 
 public enum EngineGovernance {
+  /// An org policy is in force. Its egress log follows one run at a time.
+  public static var isLocked: Bool { PolicyContext.gate != nil }
   /// Called by the runner of the top-level run once its folder exists.
   static func attach(runDir: URL) { PolicyContext.gate?.log.attach(runDir.appendingPathComponent("egress.jsonl")) }
 

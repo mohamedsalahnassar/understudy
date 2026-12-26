@@ -79,7 +79,7 @@ something else and fails. There is no clipboard fallback: `simctl pbcopy` has no
 
 | Message | Fix |
 |---|---|
-| `no Python at …` | [`understudy setup --models`](install.md#local-model-runtime-optional), or set `UNDERSTUDY_PYTHON` |
+| `no Python at …` | [`understudy setup --models`](install.md#local-models-optional), or set `UNDERSTUDY_PYTHON` |
 | `server.py not found` | Set `UNDERSTUDY_SIDECAR` to `sidecar/server.py` |
 | `port 8765 is in use by something that is not the model sidecar` | Set `UNDERSTUDY_SIDECAR_PORT` |
 | `the server exited with status …` or `did not answer /health within 30 s` | Read `~/Library/Application Support/Understudy/sidecar.log`; usually a model that was not downloaded |

@@ -1,0 +1,10 @@
+{
+  "name": "understudy",
+  "version": "0.1.0-beta.2",
+  "description": "Lets your agent verify the mobile app it is changing: run the UI tests on a simulator or emulator, and keep them in step with the app.",
+  "author": { "name": "Mohamed Salah Nassar", "url": "https://github.com/mohamedsalahnassar" },
+  "homepage": "https://github.com/mohamedsalahnassar/understudy",
+  "repository": "https://github.com/mohamedsalahnassar/understudy",
+  "license": "MIT",
+  "keywords": ["testing", "mobile", "ios", "android", "verification", "ui-tests"]
+}

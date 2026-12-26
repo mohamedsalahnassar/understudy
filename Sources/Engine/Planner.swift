@@ -15,6 +15,8 @@ final class ToolCaller: @unchecked Sendable {
   var scope: ToolScope
   private var specs: [String: ToolSpec]?
   private let log: (String, String) -> Void
+  /// The engine's own tools (`app.…`). Set once the run knows its device.
+  var own: ((String, [String: String]) async throws -> [String: Any])?
 
   init(access: ToolAccess, scope: ToolScope, log: @escaping (String, String) -> Void) {
     catalog = access.catalog; problem = access.problem; self.scope = scope; self.log = log
@@ -23,7 +25,7 @@ final class ToolCaller: @unchecked Sendable {
   func knownTools() async -> Set<String>? {
     guard let catalog else { return nil }
     if specs == nil { specs = (try? await catalog.tools()).map { Dictionary($0.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a }) } }
-    return specs.map { Set($0.keys) }
+    return specs.map { Set($0.keys).union(AppTools.all.map(\.name)) }
   }
 
   /// `args` still hold placeholders; they are filled from `scope` here. A placeholder that stays empty refuses the call.
@@ -35,6 +37,13 @@ final class ToolCaller: @unchecked Sendable {
       let json = ToolJSON.arguments(filled, schema: nil)
       return ToolCallRecord(id: UUID().uuidString, tool: tool, purpose: purpose, argumentsJSON: json, ok: false,
                             error: "nothing to fill \(missing.joined(separator: ", ")) with", startedAt: started, durationMs: 0)
+    }
+    if AppTools.isOwn(tool), let own {
+      var r = ToolCallRecord(id: UUID().uuidString, tool: tool, purpose: purpose, argumentsJSON: ToolJSON.arguments(filled, schema: nil), ok: false,
+                             policy: "allowed: read-only", startedAt: started, durationMs: 0)
+      do { r.resultJSON = ToolJSON.text(try await own(tool, filled)); r.ok = true } catch { r.error = "environment: \((error as? UnderstudyError)?.message ?? "\(error)")" }
+      r.durationMs = Clock.monoMs() - t0
+      return r
     }
     guard let catalog else {
       return ToolCallRecord(id: UUID().uuidString, tool: tool, purpose: purpose, argumentsJSON: ToolJSON.arguments(filled, schema: nil), ok: false,
@@ -112,6 +121,13 @@ final class Planner {
   }
 
   // MARK: One predicate
+
+  /// Those of `preds` that were only remembered: nobody asked the app or its server, and nobody vouched for them.
+  func remembered(_ preds: [Predicate], _ plan: RunPlan) -> [Predicate] {
+    preds.filter { p in
+      !isAssumed(p) && c.access.recipes[p.name]?.probe == nil && plan.items.contains { $0.predicate.raw == p.raw && $0.strategy == .cached }
+    }
+  }
 
   /// `--assume name`, `--assume name(role=x)` or `--assume name == v` covers a predicate with that name whose arguments and value agree with what was assumed.
   func isAssumed(_ p: Predicate) -> Bool {

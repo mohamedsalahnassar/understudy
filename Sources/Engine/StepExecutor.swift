@@ -262,6 +262,11 @@ final class StepExecutor {
 
   func run() async throws {
     defer { models += trace.drain() }
+    if let c = ControlStep.parse(step.text) {
+      try await control(c)
+      asserted = checked && step.effectiveKeyword != .given
+      return
+    }
     try await UsageTrace.$current.withValue(trace) {
       do { try await execute() } catch let f as StepFailure {
         await explain(f)
@@ -271,6 +276,73 @@ final class StepExecutor {
     if let actedOn { s.lastActedOn = actedOn }
     if checked { write(when: s.request.recordMemory) { try s.memory?.noteHeld(key(MemoryKey.anyScreen)) } }
     asserted = checked && step.effectiveKeyword != .given
+  }
+
+  // MARK: Repeat, until, only if
+
+  private func control(_ c: ControlStep) async throws {
+    let shown = ControlStep.parse(display)          // the same step with secrets masked, for messages
+    switch c {
+    case let .times(text, n):
+      var words = text
+      if case let .times(t, _)? = shown { words = t }
+      for i in 1...n { try await inside(text, words, "time \(i) of \(n)") }
+      message = "done \(n) times"
+    case let .onlyIf(condition, text):
+      var words = text
+      if case let .onlyIf(_, t)? = shown { words = t }
+      // An optional screen may still be on its way. Waiting is all that is done about it: nothing here can fail.
+      if try await holds(condition, within: s.timing.assertWindowMs / 2) {
+        try await inside(text, words, "the condition holds")
+        message = "the condition held, so it was done"
+      } else { message = "the condition did not hold, so nothing was done" }
+    case let .until(text, goal, limit):
+      var words = text
+      if case let .until(t, _, _)? = shown { words = t }
+      var n = 0, still = 0
+      while try await !holds(goal, within: n == 0 ? 0 : s.timing.assertWindowMs / 4) {
+        guard n < limit else { throw StepFailure(deviation: .assertionFailed, message: "done \(n) times, and it still does not hold: \(s.data.mask(goal))") }
+        let before = try await s.currentTree().contentDigest()
+        try await inside(text, words, "round \(n + 1)")
+        n += 1
+        // The end of a list: another ten swipes would change nothing.
+        still = try await s.currentTree().contentDigest() == before ? still + 1 : 0
+        guard still < 3 else { throw StepFailure(deviation: .assertionFailed, message: "the screen stopped changing after \(n) times, and it does not hold: \(s.data.mask(goal))") }
+      }
+      checked = true
+      message = n == 0 ? "it held already, so nothing was done" : "it held after \(n == 1 ? "1 time" : "\(n) times")"
+    }
+  }
+
+  /// One ordinary step, with its lanes, guard and memory. What it did is added to this step.
+  private func inside(_ text: String, _ words: String, _ which: String) async throws {
+    try Task.checkCancellation()
+    var one = step
+    one.text = text
+    let e = StepExecutor(state: s, step: one, display: words, scenario: scenario, history: history, upcoming: upcoming)
+    defer {
+      lane = e.lane ?? lane; resolvedBy = e.resolvedBy ?? resolvedBy
+      actions += e.actions; outcomes += e.outcomes; models += e.models; interruptions += e.interruptions
+      settleMs = e.settleMs.map { $0 + (settleMs ?? 0) } ?? settleMs
+      memoryHit = memoryHit || e.memoryHit; pendingReview = pendingReview || e.pendingReview
+      change = e.change ?? change; draft = e.draft ?? draft
+    }
+    do { try await e.run() } catch var f as StepFailure {
+      f.message = "\(which): \(f.message)"
+      throw f
+    }
+  }
+
+  private func holds(_ condition: String, within ms: Double) async throws -> Bool {
+    guard let a = ControlStep.assertion(condition) else { return false }
+    let real = s.data.map(a, s.data.reveal), deadline = Clock.monoMs() + ms
+    var tree = try await s.currentTree()
+    while true {
+      if DeterministicCheck.run(real, tree)?.passed == true { return true }
+      guard Clock.monoMs() < deadline else { return false }
+      try await s.pause()
+      tree = try await s.snapshot()
+    }
   }
 
   private func execute() async throws {

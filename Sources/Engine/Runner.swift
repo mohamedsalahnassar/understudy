@@ -1,5 +1,6 @@
 // Runs a playbook: scenarios → steps, evidence, events, result, reports.
 import Foundation
+import DeviceKit
 import PlaybookKit
 import UnderstudyCore
 
@@ -71,6 +72,19 @@ public final class Runner: @unchecked Sendable {
     // Tools, launch arguments, the device session.
     let usesTools = ToolAccess.needed(by: playbook)
     let caller = ToolCaller(access: tools, scope: ToolScope.forRun(playbook, request: request, scenario: scenarios.first), log: log)
+    var stubs: StubServer?
+    if let config = try StubConfig(playbook.meta.extra[StubConfig.key], fill: { data.reveal(data.engineText(caller.scope.fill($0))) }) {
+      let calls = SessionLog(runDir.appendingPathComponent("stubs.jsonl"))
+      let server = try StubServer(config) { calls.write("\($0.status)", data.mask("\($0.method) \($0.path) \u{2192} \($0.by)")) }
+      try await server.start()
+      stubs = server
+      try await AppData.reachPort(server.port, from: device.info)
+      caller.scope.stubs = ["url": server.url, "port": String(server.port)]
+      log("info", "stub server on \(server.url), \(config.routes.count) \(config.routes.count == 1 ? "route" : "routes")\(config.upstream == nil ? "" : ", the rest goes to the upstream")")
+    }
+    let target = device.info
+    defer { if let s = stubs { s.stop(); Task { await AppData.leavePort(s.port, from: target) } } }
+    caller.own = { [stubs] in try await AppTools.call($0, $1, app: appId, device: target, stubs: stubs) }
     state.launchArguments = (playbook.meta.launchArguments ?? []).map(caller.scope.fill)
     state.launchEnvironment = caller.scope.fill(playbook.meta.launchEnvironment ?? [:])
     let sessionKey = PrerequisiteSession.key(device: device.info.id, app: appId, arguments: state.launchArguments, environment: state.launchEnvironment)
@@ -93,6 +107,9 @@ public final class Runner: @unchecked Sendable {
     // Prerequisites and setup happen once, before the first step, on the launched app.
     var earlyLaunchFailure: StepFailure?
     let requires = Planner.predicates(playbook.meta.requires, caller.scope)
+    let planner = Planner(.init(state: state, access: tools, tools: caller, sessionKey: sessionKey, depth: depth, chain: chain + [playbook.meta.id],
+                                runProvider: { [self] prov in await self.runProvider(prov, request: request, runDir: runDir, appMap: appMap) },
+                                assumed: Planner.predicates(request.assumedPredicates ?? [], caller.scope)))
     let launchedEarly = !requires.isEmpty || !(playbook.meta.setup ?? []).isEmpty
     if launchedEarly {
       if let open = leftover.open {
@@ -102,9 +119,6 @@ public final class Runner: @unchecked Sendable {
       }
       needsLaunch = false
       if earlyLaunchFailure == nil, !requires.isEmpty {
-        let planner = Planner(.init(state: state, access: tools, tools: caller, sessionKey: sessionKey, depth: depth, chain: chain + [playbook.meta.id],
-                                    runProvider: { [self] prov in await self.runProvider(prov, request: request, runDir: runDir, appMap: appMap) },
-                                    assumed: Planner.predicates(request.assumedPredicates ?? [], caller.scope)))
         let preview = planner.preview(requires)
         events.emit(.plan(mask(preview, data)))
         let (done, why) = await planner.execute(requires)
@@ -146,10 +160,16 @@ public final class Runner: @unchecked Sendable {
         }
         needsLaunch = false
       }
+      let omitted = request.omitLastAction == true ? Prover.lastAction(sc.steps) : nil
       for (position, step) in sc.steps.enumerated() {
         index += 1
         let display = data.displayText(step.text)
         var r = StepResult(index: index, keyword: Self.keyword(step.keyword), text: display, line: step.line, status: .skipped)
+        if position == omitted {
+          r.message = Prover.omittedNote
+          steps.append(r); events.emit(.stepFinished(r))
+          continue
+        }
         if blocked == nil, status == .passed, !fatal, launchFailure == nil,
            let special = await typedStep(step, display: display, state: state, caller: caller, index: index, runDir: runDir) {
           // A typed backend check or a capture: no lane decides it.
@@ -167,8 +187,11 @@ public final class Runner: @unchecked Sendable {
         if blocked == nil, status == .passed, !fatal {
           events.emit(.stepStarted(index: index, text: "\(r.keyword) \(display)"))
           let s0 = Clock.monoMs()
-          let exec = StepExecutor(state: state, step: data.engineStep(step), display: display, scenario: data.engineText(sc.name), history: history,
-                                  upcoming: sc.steps[(position + 1)...].map(data.engineStep))
+          func executor() -> StepExecutor {
+            StepExecutor(state: state, step: data.engineStep(step), display: display, scenario: data.engineText(sc.name), history: history,
+                         upcoming: sc.steps[(position + 1)...].map(data.engineStep))
+          }
+          var exec = executor(), hasEvidence = false
           do {
             if let f = launchFailure { throw f }
             try Task.checkCancellation()
@@ -179,6 +202,31 @@ public final class Runner: @unchecked Sendable {
             // Stopping interrupts whatever was going on, which then fails with an error of its own.
             if Task.isCancelled, f.status == .error { f = .infrastructure("stopped by user") }
             r.status = f.status; r.deviation = f.deviation; r.message = data.mask(f.message)
+            // The app was restarted since a remembered prerequisite was made true, and may have forgotten it. Nothing has been done or
+            // checked yet, so making it true again and repeating this step is what a run on its own would have done.
+            if number == 0, launchFailure == nil, f.status == .failed, assertions == 0, exec.outcomes.isEmpty,
+               steps.allSatisfy({ $0.actions.allSatisfy { $0.kind == .launch } }), let stale = plan.map({ planner.remembered(requires, $0) }), !stale.isEmpty {
+              if request.captureEvidence { await evidence(for: &r, state, runDir); hasEvidence = true }
+              let names = data.mask(stale.map(\.raw).joined(separator: ", "))
+              log("warn", "\(names) was true earlier, but the first step failed: making it true again")
+              for p in stale { PrerequisiteSession.shared.invalidate(p, in: sessionKey) }
+              let (done, why) = await planner.execute(requires)
+              if why == nil {
+                plan = mask(done, data)
+                events.emit(.plan(plan!))
+                warnings.append("the app had forgotten \(names) after a restart, so it was made true again; a probe for it would tell sooner")
+                state.usedKeys = []; exec = executor(); hasEvidence = false
+                do {
+                  try Task.checkCancellation()
+                  try await exec.run()
+                  r.status = .passed; r.deviation = .none; r.message = exec.message.map(data.mask); r.screenshotPath = nil; r.treePath = nil
+                } catch {
+                  var f = error as? StepFailure ?? .infrastructure("\(error)")
+                  if Task.isCancelled, f.status == .error { f = .infrastructure("stopped by user") }
+                  r.status = f.status; r.deviation = f.deviation; r.message = data.mask(f.message)
+                }
+              } else { log("warn", "\(names) could not be made true again: \(data.mask(why!.message))") }
+            }
           }
           Self.note(exec.interruptions, in: &r)
           Self.note(leftover.closed, in: &r, "left open by an earlier run: ")
@@ -194,7 +242,7 @@ public final class Runner: @unchecked Sendable {
           r.models = exec.models.map { var m = $0; m.provider = data.mask(m.provider); return m }; r.settleMs = exec.settleMs
           r.durationMs = Clock.monoMs() - s0
           if exec.memoryHit { memoryHits += 1 }
-          if request.captureEvidence, r.deviation != .infrastructure || launchFailure == nil || leftover.open != nil { await evidence(for: &r, state, runDir) }
+          if request.captureEvidence, !hasEvidence, r.deviation != .infrastructure || launchFailure == nil || leftover.open != nil { await evidence(for: &r, state, runDir) }
           // The last step of the run that does anything: a prompt that is open now would meet the next run.
           let isLast = number == scenarios.count - 1 && (steps.count == sc.steps.count - 1 || r.status != .passed)
           if isLast, launchFailure == nil, r.status != .error || isPlaybookFault, !Task.isCancelled {
@@ -254,7 +302,13 @@ public final class Runner: @unchecked Sendable {
     if blocked == nil, !(earlyLaunchFailure != nil) {
       for p in Planner.predicates(playbook.meta.invalidates ?? [], caller.scope) { PrerequisiteSession.shared.invalidate(p, in: sessionKey) }
       if overall == .passed {
+        // A fact nobody can probe is only as good as the last test: one that ran without needing it may have ended it.
+        if depth == 0 {
+          PrerequisiteSession.shared.keep(in: sessionKey) { f in tools.recipes[f.name]?.probe != nil || requires.contains { PrerequisiteSession.same(f, $0) } }
+        }
         for p in Planner.predicates(playbook.meta.provides, caller.scope) where ToolScope.unfilled(p.raw).isEmpty { PrerequisiteSession.shared.add(p, in: sessionKey) }
+      } else if depth == 0 {
+        PrerequisiteSession.shared.keep(in: sessionKey) { tools.recipes[$0.name]?.probe != nil }
       }
     }
     if request.expectZeroModelCalls, calls > 0 {
@@ -338,7 +392,12 @@ public final class Runner: @unchecked Sendable {
       if let tool = a.tool {
         let check = await TypedCheck.tool(a, tool: tool, caller: caller, timing: timing)
         r.resolvedBy = "tool: \(tool)"
-        r.toolCalls = check.calls
+        r.toolCalls = AppTools.isOwn(tool) ? check.calls.map { c in
+          // The app's own data: enough of it to understand the verdict, no more.
+          var c = c; c.argumentsJSON = data.mask(c.argumentsJSON); c.error = c.error.map(data.mask)
+          c.resultJSON = c.resultJSON.map(data.mask).flatMap { $0.count > 1000 ? nil : $0 }
+          return c
+        } : check.calls
         switch check.verdict {
         case .met:
           r.message = data.mask("\(tool) confirms [\(ref.id)]" + (check.calls.count > 1 ? " after \(check.calls.count) calls" : ""))

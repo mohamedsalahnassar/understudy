@@ -1,6 +1,7 @@
 // ShopFixture: a small shop app we own, used to seed app changes for the change classifier.
 // The variant is read from Documents/variant.txt or `-variant <id>`.
 // A variant is a set of space-separated flags (see `Flags`).
+import SQLite3
 import SwiftUI
 import os
 
@@ -205,13 +206,31 @@ final class Shop: ObservableObject {
     else { screen = .delivery }
   }
 
+  /// Keeps the order on the device, in the three places a check can look: UserDefaults, a file and a SQLite table.
+  private func remember(_ id: String, items: Int) {
+    if f.has("order-not-saved") { return }
+    UserDefaults.standard.set(id, forKey: "lastOrder")
+    guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+    try? JSONSerialization.data(withJSONObject: ["id": id, "items": items]).write(to: docs.appendingPathComponent("last-order.json"))
+    var db: OpaquePointer?
+    guard sqlite3_open(docs.appendingPathComponent("shop.sqlite").path, &db) == SQLITE_OK else { return }
+    defer { sqlite3_close(db) }
+    sqlite3_exec(db, "create table if not exists orders (id text primary key, items integer)", nil, nil, nil)
+    var q: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "insert or replace into orders values (?, ?)", -1, &q, nil) == SQLITE_OK else { return }
+    defer { sqlite3_finalize(q) }
+    sqlite3_bind_text(q, 1, id, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+    sqlite3_bind_int(q, 2, Int32(items))
+    sqlite3_step(q)
+  }
+
   func placeOrder() {
     if f.has("order-dead") { return }
     guard apiBase != nil else { screen = .done; return }
     let lines = Dictionary(grouping: cart, by: { Shop.sku($0) }).map { ["sku": $0.key, "qty": $0.value.count] as [String: Any] }
     api("POST", "/orders", ["lines": lines, "card": card]) { status, json in
       if status == 201, let id = json["id"] as? String {
-        self.apiError = nil; self.orderNumber = id; self.cart = []; self.card = ""; self.screen = .done
+        self.apiError = nil; self.orderNumber = id; self.remember(id, items: self.cart.count); self.cart = []; self.card = ""; self.screen = .done
       } else { self.apiError = status == 0 ? "Shop service unreachable" : "Order failed (\(status))" }
     }
   }

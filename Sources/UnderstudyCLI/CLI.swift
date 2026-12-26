@@ -11,7 +11,7 @@ import UnderstudyCore
 struct RootCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: Brand.cliName, abstract: Brand.tagline, version: Brand.version,
-    subcommands: [SetupCommand.self, RunCommand.self, ValidateCommand.self, ConvertCommand.self, ImportCommand.self, DevicesCommand.self,
+    subcommands: [SetupCommand.self, RunCommand.self, ProveCommand.self, AffectedCommand.self, ValidateCommand.self, ConvertCommand.self, ImportCommand.self, DevicesCommand.self,
                   DoctorCommand.self, MemoryCommand.self, ReportCommand.self, MCPCommand.self, MapCommand.self, ProposalsCommand.self, ReviewCommand.self,
                   ToolsCommand.self, DiscoverCommand.self, AuditCommand.self, VerifyCommand.self, PolicyCommand.self, AttestCommand.self])
 }
@@ -48,7 +48,7 @@ struct ValidateCommand: AsyncParsableCommand {
     var bad = 0
     for f in files {
       let errors: [String]
-      do { errors = PlaybookValidator.validate(try PlaybookParser.parse(fileAt: absolute(f))) } catch { errors = ["\(error)"] }
+      do { errors = RunSession.problems(try PlaybookParser.parse(fileAt: absolute(f))) } catch { errors = ["\(error)"] }
       if errors.isEmpty { say("✓ \(f)") } else {
         bad += 1
         say("✗ \(f)")

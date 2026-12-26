@@ -8,10 +8,27 @@ public enum RunSession {
   /// `strict` also refuses unfinished import drafts.
   public static func loadPlaybook(_ path: String, strict: Bool = false) throws -> Playbook {
     let p = try PlaybookParser.parse(fileAt: URL(fileURLWithPath: path))
-    let errors = PlaybookValidator.validate(p)
+    let errors = problems(p)
     guard errors.isEmpty else { throw UnderstudyError("invalid-playbook", errors.joined(separator: "\n")) }
     if strict { try refuseDraft(p) }
     return p
+  }
+
+  /// Everything that makes a playbook unfit to run: its form, its stubs and its use of the engine's own tools.
+  public static func problems(_ p: Playbook) -> [String] {
+    var out = PlaybookValidator.validate(p)
+    let file = (p.path as NSString).lastPathComponent
+    var stubs: StubConfig?
+    do { stubs = try StubConfig(p.meta.extra[StubConfig.key]) } catch { out.append("\(file): \((error as? UnderstudyError)?.message ?? "\(error)")") }
+    let hasStubs = stubs != nil
+    for (id, a) in (p.meta.assertions ?? [:]).sorted(by: { $0.key < $1.key }) {
+      if let t = a.tool, let why = AppTools.problem(t, args: a.args, hasStubs: hasStubs) { out.append("\(file): assertions.\(id): \(why)") }
+    }
+    for c in (p.meta.setup ?? []) + (p.meta.teardown ?? []) where c.tool.hasPrefix("app.") { out.append("\(file): `\(c.tool)` only reads, so it belongs in `assertions`, not in setup or teardown") }
+    if !hasStubs, ((p.meta.launchArguments ?? []) + (p.meta.launchEnvironment ?? [:]).values).contains(where: { $0.contains("{{stubs.") }) {
+      out.append("\(file): `launch` uses {{stubs.…}}, but the front-matter has no `stubs`")
+    }
+    return out
   }
 
   static func refuseDraft(_ p: Playbook) throws {
@@ -52,7 +69,8 @@ public enum RunSession {
     do {
       let r = try await runner.run(playbook, request: request)
       await tools.shutdown?()
-      RunEvidence.sealQuietly(r, outputRoot: request.outputRoot)     // audit records and run manifest; never changes the result
+      // A run that leaves a step out on purpose says nothing about the app, so it is no evidence.
+      if request.omitLastAction != true { RunEvidence.sealQuietly(r, outputRoot: request.outputRoot) }    // audit records and run manifest; never changes the result
       return r
     } catch { await tools.shutdown?(); throw error }
   }

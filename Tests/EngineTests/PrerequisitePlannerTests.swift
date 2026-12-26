@@ -353,6 +353,31 @@ private func json(_ s: String) -> [String: Any] { (try? JSONSerialization.jsonOb
     #expect(s.catalog.count("api.get_cart") == first + 1)
     let needsOrder = try s.file("after", Suite.meta("after", "requires: [\"order.placed\"]"), steps: ["Then I should see \"WEBDRIVER\""])
     #expect(try await s.run(needsOrder).plan?.items.first?.strategy == .cached)
+    // A test that says nothing about the order ran in between: nobody knows any more.
+    _ = try await s.run(try s.file("other", Suite.meta("other", ""), steps: ["Then I should see \"WEBDRIVER\""]))
+    #expect(try await s.run(needsOrder).plan?.items.first?.strategy != .cached)
+  }
+
+  @Test func aRememberedFactTheAppForgotIsMadeTrueAgain() async throws {
+    let s = Suite()
+    _ = try s.file("form", Suite.meta("form", "provides: [form-open]"),
+                   steps: ["Given the app is launched", "When I tap the \"Login\" tab", "Then I should see \"Login / Sign up Form\""])
+    let needs = try s.file("needs", Suite.meta("needs", "requires: [form-open]"),
+                           steps: ["Given the app is launched", "Then I should see \"Login / Sign up Form\""])
+    #expect(try await s.run(needs).status == .passed)
+    // The restart brought the app back to its first screen, so the remembered fact is wrong now.
+    let again = try await s.run(needs)
+    #expect(again.status == .passed && again.plan?.items.first?.strategy == .playbook)
+    #expect(again.warnings?.contains { $0.contains("had forgotten form-open") } == true)
+    // A test that is really wrong still fails, and only its first step gets a second try.
+    let wrong = try s.file("wrong", Suite.meta("wrong", "requires: [form-open]"),
+                           steps: ["Given the app is launched", "Then I should see \"Nothing like this\""])
+    #expect(try await s.run(wrong).status == .failed)
+    _ = try await s.run(needs)
+    let late = try s.file("late", Suite.meta("late", "requires: [form-open]"),
+                          steps: ["Given the app is launched", "Then I should see \"WEBDRIVER\"", "And I should see \"Login / Sign up Form\""])
+    let r = try await s.run(late)
+    #expect(r.status == .failed && r.plan?.items.first?.strategy == .cached, "a check has passed already, so nothing is repeated")
   }
 
   @Test func exitCodePrecedence() {

@@ -38,10 +38,10 @@ body.append(f'''<defs>
 # ---- words
 body.append(f'<g><circle cx="74" cy="66" r="10" fill="{LAMP}"/><path d="M69.6 66.4l3.2 3.2 5.8-6.2" fill="none" stroke="{INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>')
 body.append(text("Understudy", 94, 73, 21, PAPER, "bold"))
-body.append(text("Your UI tests,", 62, 158, 72, PAPER, "display", track=-1.2))
-body.append(text("learned by heart.", 62, 234, 72, PAPER, "display", track=-1.2))
-body.append(text("Your coding agent explores the app and proposes tests. You approve them.", 64, 284, 18.5, MUTED))
-body.append(text("Your Mac repeats them on iOS and Android, without an AI model.", 64, 311, 18.5, MUTED))
+body.append(text("Your agent changed it.", 62, 158, 72, PAPER, "display", track=-1.2))
+body.append(text("Now see it proven.", 62, 234, 72, PAPER, "display", track=-1.2))
+body.append(text("Understudy runs your mobile app on a simulator or emulator, step by step,", 64, 284, 18.5, MUTED))
+body.append(text("and your coding agent keeps the tests true to the app. Free and open source.", 64, 311, 18.5, MUTED))
 
 y0, gap = 368, 31
 for i, (kw, rest, at) in enumerate(STEPS):
@@ -89,6 +89,6 @@ css.append(".touch{opacity:0}@media (prefers-reduced-motion:reduce){*{animation:
 
 def hero(animated=True):
     style = "".join(css) if animated else ".touch{opacity:0}"
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Understudy. Your UI tests, learned by heart. '
-            f'Your coding agent explores the app and proposes tests. You approve them. Your Mac repeats them on iOS and Android, without an AI model.">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Understudy. Your agent changed it. Now see it proven. '
+            f'Understudy runs your mobile app on a simulator or emulator, step by step, and your coding agent keeps the tests true to the app. Free and open source.">'
             f'<style>{style}</style>' + "\n".join(body) + "</svg>\n")

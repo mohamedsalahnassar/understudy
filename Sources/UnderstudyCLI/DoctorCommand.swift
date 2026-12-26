@@ -82,11 +82,12 @@ struct DoctorCommand: AsyncParsableCommand {
       line(.ok, "Roles", "\(Roles.fileURL(project: project.root).path); you are \(RoleIdentity.current(directory: project.root)) (\(RoleIdentity.label))")
     }
 
-    let hub = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/huggingface/hub")
-    for (lane, path) in [("Tree model (L1)", hub.appendingPathComponent("models--mlx-community--Qwen3-VL-2B-Instruct-4bit/snapshots")),
-                         ("Vision model (L2)", support.appendingPathComponent("models/MAI-UI-2B-4bit"))] {
-      let found = !((try? FileManager.default.contentsOfDirectory(atPath: path.path)) ?? []).isEmpty
-      line(found ? .ok : .warn, lane, found ? path.path : "not downloaded (\(path.path))")
+    // Versions before 0.1.0-beta.2 kept the first one in the Hugging Face cache, where it still works.
+    let hub = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/huggingface/hub/models--mlx-community--Qwen3-VL-2B-Instruct-4bit/snapshots")
+    let models = support.appendingPathComponent("models")
+    for (lane, places) in [("Tree model (L1)", [models.appendingPathComponent("Qwen3-VL-2B-Instruct-4bit"), hub]), ("Vision model (L2)", [models.appendingPathComponent("MAI-UI-2B-4bit")])] {
+      let found = places.first { !((try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? []).isEmpty }
+      line(found != nil ? .ok : .warn, lane, found?.path ?? "not installed; `\(Brand.cliName) setup --models` gets it")
     }
     let modelsOK = modelLock(project.root, line)
     let codex = Shell.run("codex", ["--version"], timeout: 30)

@@ -255,4 +255,11 @@ private func parseError(_ text: String, path: String) -> String {
     #expect(p.contains { $0.contains("`app` is missing") })
     #expect(p.contains { $0.contains("no scenarios") })
   }
+
+  @Test func stubAnswersKeepTheirTypes() throws {
+    let text = "---\nid: a\napp:\n  ios: a.b\nstubs:\n  routes:\n    - { on: \"GET /x\", body: { n: 3, ok: true, s: \"3\", none: null } }\n---\n# Feature: F\n\n## Scenario: S\n\n* Then I should see \"x\"\n"
+    let p = try PlaybookParser.parse(text: text, path: "a.feature.md")
+    let o = try #require(JSONSerialization.jsonObject(with: Data(p.meta.extra["stubs"]!.utf8)) as? NSDictionary)
+    #expect(o == ["routes": [["on": "GET /x", "body": ["n": 3, "ok": true, "s": "3", "none": NSNull()]]]])
+  }
 }

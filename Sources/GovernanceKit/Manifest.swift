@@ -146,7 +146,7 @@ public enum ManifestBuilder {
           (root["schema"] as? String)?.hasPrefix("models-lock/") == true, let models = root["models"] as? [[String: Any]] else { return ([:], [:]) }
     var sha: [String: String] = [:], rev: [String: String] = [:]
     for m in models {
-      guard let repo = m["repository"] as? String, let name = repo.split(separator: "/").last.map(String.init) else { continue }
+      guard let name = m["name"] as? String ?? (m["repository"] as? String)?.split(separator: "/").last.map(String.init) else { continue }
       let weights = (m["files"] as? [[String: Any]] ?? []).first { ($0["path"] as? String) == "model.safetensors" }
       if let h = weights?["sha256"] as? String { sha["mlx:" + name] = h }
       if let r = m["revision"] as? String { rev["mlx:" + name] = r }

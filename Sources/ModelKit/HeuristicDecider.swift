@@ -130,7 +130,7 @@ public struct HeuristicDecider: StepDecider {
   public let name = "heuristic"
   public init() {}
   /// Whether the rules can read this wording at all (whether they find it on screen is another matter).
-  public static func reads(_ text: String) -> Bool { StepParser.parse(text) != nil }
+  public static func reads(_ text: String) -> Bool { ControlStep.parse(text) != nil || StepParser.parse(text) != nil }
   /// A tap, a long press or a swipe on a row.
   public static func isTouch(_ text: String) -> Bool { isGesture(text) || StepParser.parse(text)?.isTap == true }
   /// A long press or a swipe on a row. Only the rules do these: a model asked for one would answer with a tap.

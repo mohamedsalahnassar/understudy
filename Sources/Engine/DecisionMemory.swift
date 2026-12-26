@@ -147,6 +147,8 @@ public final class DecisionMemory: @unchecked Sendable {
   private var entries: [String: MemoryEntry]
   private var pending: [String: PendingDecision]
   private var held: [String: Date]           // checks that have passed before, by key id
+  /// What the file held when it was last read or written here: anything else in it now comes from another run.
+  private var known: (entries: Set<String>, pending: Set<String>, held: Set<String>) = ([], [], [])
 
   public static func url(root: URL, playbookId: String) -> URL {
     root.appendingPathComponent(safeFileName(playbookId) + ".json")
@@ -155,10 +157,15 @@ public final class DecisionMemory: @unchecked Sendable {
   /// An unreadable or foreign file counts as empty memory: it is a cache, not a source of truth.
   public init(root: URL, playbookId: String) {
     url = Self.url(root: root, playbookId: playbookId); self.playbookId = playbookId
-    if let d = try? Data(contentsOf: url), let f = try? EngineJSON.decoder().decode(File.self, from: d),
-       f.version == Self.version, f.playbookId == playbookId {
-      entries = f.entries; pending = f.pending ?? [:]; held = f.held ?? [:]
-    } else { entries = [:]; pending = [:]; held = [:] }
+    let f = Self.read(url, playbookId)
+    entries = f?.entries ?? [:]; pending = f?.pending ?? [:]; held = f?.held ?? [:]
+    known = (Set(entries.keys), Set(pending.keys), Set(held.keys))
+  }
+
+  private static func read(_ url: URL, _ playbookId: String) -> File? {
+    guard let d = try? Data(contentsOf: url), let f = try? EngineJSON.decoder().decode(File.self, from: d),
+          f.version == version, f.playbookId == playbookId else { return nil }
+    return f
   }
 
   public var count: Int { lock.withLock { entries.count } }
@@ -381,6 +388,18 @@ public final class DecisionMemory: @unchecked Sendable {
 
   private func save() throws {
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    // Two devices can learn the same playbook at once, for example the sign-in that both need. Keep what the other one added.
+    // The lock file stays out of the memory folder, which people put into git.
+    let name = SHA256.hash(data: Data(url.standardizedFileURL.path.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+    let fd = open(FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(name).lock").path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+    if fd >= 0 { flock(fd, LOCK_EX) }
+    defer { if fd >= 0 { close(fd) } }
+    if let now = Self.read(url, playbookId) {
+      for (id, e) in now.entries where entries[id] == nil && !known.entries.contains(id) { entries[id] = e }
+      for (id, d) in now.pending ?? [:] where pending[id] == nil && !known.pending.contains(id) { pending[id] = d }
+      for (id, d) in now.held ?? [:] where held[id] == nil && !known.held.contains(id) { held[id] = d }
+    }
+    known = (Set(entries.keys), Set(pending.keys), Set(held.keys))
     try EngineJSON.encoder(pretty: true).encode(File(version: Self.version, playbookId: playbookId, entries: entries,
                                                        pending: pending.isEmpty ? nil : pending, held: held.isEmpty ? nil : held)).write(to: url, options: .atomic)
   }

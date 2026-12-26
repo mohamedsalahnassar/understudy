@@ -19,7 +19,7 @@ so under **Changed**.
 
    ```bash
    git tag -a v0.1.0-beta.1 -m "v0.1.0-beta.1" && git push origin v0.1.0-beta.1
-   gh release create v0.1.0-beta.1 dist/* --prerelease --title "v0.1.0-beta.1" --notes-file <notes>
+   gh release create v0.1.0-beta.1 dist/install.sh dist/understudy.rb dist/understudy-0.1.0-beta.1-* --prerelease --title "v0.1.0-beta.1" --notes-file <notes>
    ```
 
 6. **Try the published command** from the README on a Mac, once.
@@ -29,3 +29,14 @@ so under **Changed**.
 
 **The Android key.** `companion/android/build/debug.keystore` is made on first use and isn't in git. A companion signed with another key can't update an installed one; the driver then
 removes the old one and installs the new one.
+
+## New models
+
+The models have a release of their own, because they change far less often than the program. To change them: install them on this Mac, update `scripts/model-lock.py` and the notices in `config/model-notices/`, raise the number, and
+
+```bash
+python3 scripts/model-lock.py            # dist/models/*.tar and config/models.lock.json
+gh release create models-1 dist/models/*.tar config/model-notices/LICENSE-2.0.txt --prerelease --latest=false --title "Local models, 1" --notes-file <notes>
+```
+
+Never replace the files of a release: installed programs know their checksums. Check the licence of a model before you pass it on.

@@ -216,6 +216,84 @@
           }
         ]
       }
+    },
+    "stubs": {
+      "type": "object",
+      "description": "A small server on this Mac that answers for the app's own",
+      "additionalProperties": false,
+      "properties": {
+        "upstream": {
+          "type": "string",
+          "format": "uri"
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "on": {
+                "type": "string",
+                "description": "Method and path, * for anything: \"GET /orders/*\"",
+                "pattern": "^\\S+ [/*]"
+              },
+              "status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599,
+                "default": 200
+              },
+              "headers": {
+                "type": "object"
+              },
+              "body": {
+                "description": "Text, or anything else sent as JSON"
+              },
+              "delay": {
+                "description": "Milliseconds, or 500ms, 3s",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s)$"
+                  }
+                ]
+              },
+              "times": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "drop": {
+                "type": "boolean"
+              },
+              "pass": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "covers": {
+      "description": "The code this playbook answers for: paths or globs",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     }
   },
   "allOf": [

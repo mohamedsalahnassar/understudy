@@ -14,6 +14,7 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
   private let lock = NSLock()
   private var last: UITree?, keyboardTop: Double?, app: String?, front: String?
   private var wheels: [Rect] = []
+  private var knobs: [Int: Point] = [:]
   /// The helper's number of the last read, and which of its nodes each element was.
   private var read = 0, nodeOf: [String: Int] = [:], shortFields: Set<String> = []
 
@@ -54,14 +55,23 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
     try await start()                // it may have been released, or ended by another session on this simulator
     if resetState, let appPath { try await SimulatorApp.reset(appId, device: info.id, appPath: appPath) }
     let env = environment.keys.sorted().map { "SIMCTL_CHILD_\($0)=\(environment[$0]!)" }
-    try await Shell.check(env + ["xcrun", "simctl", "launch", "--terminate-running-process", info.id, appId] + arguments)
+    let start = env + ["xcrun", "simctl", "launch", "--terminate-running-process", info.id, appId] + arguments
+    let first = try await Shell.run(start)
+    if first.status != 0 {
+      // One of several simulators may not have the app yet.
+      guard let appPath, try await Shell.run(["xcrun", "simctl", "get_app_container", info.id, appId]).status != 0 else {
+        throw UnderstudyError("app.launch", "\(appId) did not start on \(info.name): \(first.stderr.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))")
+      }
+      try await Shell.check(["xcrun", "simctl", "install", info.id, appPath])
+      try await Shell.check(start)
+    }
     lock.withLock { app = appId }
     SimulatorApp.rememberFront(appId, device: info.id)
-    let start = Clock.monoMs(), end = start + 30_000
+    let began = Clock.monoMs(), end = began + 30_000
     while Clock.monoMs() < end {
       // The process is new, so what it shows is its own; a prompt over it counts as well.
       if let t = try? await snapshot(), !SimulatorApp.contentKey(t).isEmpty,
-         !Self.isLaunchPicture(t) || Clock.monoMs() - start > 8_000,
+         !Self.isLaunchPicture(t) || Clock.monoMs() - began > 8_000,
          lock.withLock({ front }) == appId || t.elements.contains(where: { $0.role == "button" }) && lock.withLock({ promptShown }) { return }
       try await Task.sleep(nanoseconds: 50_000_000)
     }
@@ -96,6 +106,7 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
         shortFields = Set(origin.filter { nodes[$0.value].takesText }.keys)
         front = r["front"] as? String
         promptShown = front == "com.apple.springboard" && nodes.first?.type == 7      // an alert
+        knobs = XCTree.knobs(nodes)
         wheels = nodes.filter { $0.type == 39 }.map(\.frame)                         // pickerWheel
       }
       return t
@@ -173,7 +184,7 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
       _ = try await call("act", ["n": n, "read": read])
       return done("xctest-press")
     }
-    return try await touch(Self.mid(e), channel)
+    return try await touch(n.flatMap { n in lock.withLock { knobs[n] } } ?? Self.mid(e), channel)
   }
   private func touch(_ p: Point, _ channel: String) async throws -> ActionOutcome {
     _ = try await call("touch", ["x": p.x, "y": p.y, "front": lock.withLock { front } ?? bundle])
@@ -298,6 +309,26 @@ enum XCTree {
     case 42: return "link"
     default: return "other"
     }
+  }
+
+  /// Where to touch a switch that is as wide as its row: its middle is the label, and a touch there does nothing. SwiftUI
+  /// puts the real switch inside; without one it is taken to be at the far end.
+  static func knobs(_ nodes: [XCNode]) -> [Int: Point] {
+    var out: [Int: Point] = [:]
+    func isSwitch(_ n: XCNode) -> Bool { n.type == 40 || n.type == 41 }
+    for (i, n) in nodes.enumerated() where isSwitch(n) && n.frame.width > 90 {
+      var p = n.parent
+      while p >= 0, !isSwitch(nodes[p]) { p = nodes[p].parent }
+      if p >= 0 { continue }                                      // the inner one of a pair
+      let inner = nodes.indices.first { j in
+        guard j != i, isSwitch(nodes[j]), nodes[j].frame.width <= 90, nodes[j].frame.width > 0 else { return false }
+        var q = nodes[j].parent
+        while q >= 0, q != i { q = nodes[q].parent }
+        return q == i
+      }
+      out[i] = inner.map { Point(x: nodes[$0].frame.midX, y: nodes[$0].frame.midY) } ?? Point(x: n.frame.x + n.frame.width - 28, y: n.frame.midY)
+    }
+    return out
   }
 
   static func build(_ nodes: [XCNode], screen: Point) -> (elements: [UIElement], origin: [String: Int]) {

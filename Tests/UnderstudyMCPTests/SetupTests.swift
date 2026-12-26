@@ -47,7 +47,7 @@ private func text(_ root: URL, _ p: String) throws -> String { try String(conten
   try Data("mine".utf8).write(to: own.appendingPathComponent("SKILL.md"))
   for _ in 0..<2 {
     let lines = try s.copySkills(from: source, into: ".claude/skills")
-    #expect(lines.count == 3 && lines.filter { $0.hasPrefix("!") }.count == 1)
+    #expect(lines.count == 5 && lines.filter { $0.hasPrefix("!") }.count == 1)
   }
   #expect(try text(root, ".claude/skills/understudy-run/SKILL.md") == "mine")
   #expect(try text(root, ".claude/skills/understudy-explore/SKILL.md").contains("name: understudy-explore"))
