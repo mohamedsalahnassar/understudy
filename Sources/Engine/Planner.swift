@@ -122,6 +122,13 @@ final class Planner {
 
   // MARK: One predicate
 
+  /// Those of `preds` that were only remembered: nobody asked the app or its server, and nobody vouched for them.
+  func remembered(_ preds: [Predicate], _ plan: RunPlan) -> [Predicate] {
+    preds.filter { p in
+      !isAssumed(p) && c.access.recipes[p.name]?.probe == nil && plan.items.contains { $0.predicate.raw == p.raw && $0.strategy == .cached }
+    }
+  }
+
   /// `--assume name`, `--assume name(role=x)` or `--assume name == v` covers a predicate with that name whose arguments and value agree with what was assumed.
   func isAssumed(_ p: Predicate) -> Bool {
     c.assumed.contains { a in

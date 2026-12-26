@@ -107,6 +107,9 @@ public final class Runner: @unchecked Sendable {
     // Prerequisites and setup happen once, before the first step, on the launched app.
     var earlyLaunchFailure: StepFailure?
     let requires = Planner.predicates(playbook.meta.requires, caller.scope)
+    let planner = Planner(.init(state: state, access: tools, tools: caller, sessionKey: sessionKey, depth: depth, chain: chain + [playbook.meta.id],
+                                runProvider: { [self] prov in await self.runProvider(prov, request: request, runDir: runDir, appMap: appMap) },
+                                assumed: Planner.predicates(request.assumedPredicates ?? [], caller.scope)))
     let launchedEarly = !requires.isEmpty || !(playbook.meta.setup ?? []).isEmpty
     if launchedEarly {
       if let open = leftover.open {
@@ -116,9 +119,6 @@ public final class Runner: @unchecked Sendable {
       }
       needsLaunch = false
       if earlyLaunchFailure == nil, !requires.isEmpty {
-        let planner = Planner(.init(state: state, access: tools, tools: caller, sessionKey: sessionKey, depth: depth, chain: chain + [playbook.meta.id],
-                                    runProvider: { [self] prov in await self.runProvider(prov, request: request, runDir: runDir, appMap: appMap) },
-                                    assumed: Planner.predicates(request.assumedPredicates ?? [], caller.scope)))
         let preview = planner.preview(requires)
         events.emit(.plan(mask(preview, data)))
         let (done, why) = await planner.execute(requires)
@@ -187,8 +187,11 @@ public final class Runner: @unchecked Sendable {
         if blocked == nil, status == .passed, !fatal {
           events.emit(.stepStarted(index: index, text: "\(r.keyword) \(display)"))
           let s0 = Clock.monoMs()
-          let exec = StepExecutor(state: state, step: data.engineStep(step), display: display, scenario: data.engineText(sc.name), history: history,
-                                  upcoming: sc.steps[(position + 1)...].map(data.engineStep))
+          func executor() -> StepExecutor {
+            StepExecutor(state: state, step: data.engineStep(step), display: display, scenario: data.engineText(sc.name), history: history,
+                         upcoming: sc.steps[(position + 1)...].map(data.engineStep))
+          }
+          var exec = executor(), hasEvidence = false
           do {
             if let f = launchFailure { throw f }
             try Task.checkCancellation()
@@ -199,6 +202,31 @@ public final class Runner: @unchecked Sendable {
             // Stopping interrupts whatever was going on, which then fails with an error of its own.
             if Task.isCancelled, f.status == .error { f = .infrastructure("stopped by user") }
             r.status = f.status; r.deviation = f.deviation; r.message = data.mask(f.message)
+            // The app was restarted since a remembered prerequisite was made true, and may have forgotten it. Nothing has been done or
+            // checked yet, so making it true again and repeating this step is what a run on its own would have done.
+            if number == 0, launchFailure == nil, f.status == .failed, assertions == 0, exec.outcomes.isEmpty,
+               steps.allSatisfy({ $0.actions.allSatisfy { $0.kind == .launch } }), let stale = plan.map({ planner.remembered(requires, $0) }), !stale.isEmpty {
+              if request.captureEvidence { await evidence(for: &r, state, runDir); hasEvidence = true }
+              let names = data.mask(stale.map(\.raw).joined(separator: ", "))
+              log("warn", "\(names) was true earlier, but the first step failed: making it true again")
+              for p in stale { PrerequisiteSession.shared.invalidate(p, in: sessionKey) }
+              let (done, why) = await planner.execute(requires)
+              if why == nil {
+                plan = mask(done, data)
+                events.emit(.plan(plan!))
+                warnings.append("the app had forgotten \(names) after a restart, so it was made true again; a probe for it would tell sooner")
+                state.usedKeys = []; exec = executor(); hasEvidence = false
+                do {
+                  try Task.checkCancellation()
+                  try await exec.run()
+                  r.status = .passed; r.deviation = .none; r.message = exec.message.map(data.mask); r.screenshotPath = nil; r.treePath = nil
+                } catch {
+                  var f = error as? StepFailure ?? .infrastructure("\(error)")
+                  if Task.isCancelled, f.status == .error { f = .infrastructure("stopped by user") }
+                  r.status = f.status; r.deviation = f.deviation; r.message = data.mask(f.message)
+                }
+              } else { log("warn", "\(names) could not be made true again: \(data.mask(why!.message))") }
+            }
           }
           Self.note(exec.interruptions, in: &r)
           Self.note(leftover.closed, in: &r, "left open by an earlier run: ")
@@ -214,7 +242,7 @@ public final class Runner: @unchecked Sendable {
           r.models = exec.models.map { var m = $0; m.provider = data.mask(m.provider); return m }; r.settleMs = exec.settleMs
           r.durationMs = Clock.monoMs() - s0
           if exec.memoryHit { memoryHits += 1 }
-          if request.captureEvidence, r.deviation != .infrastructure || launchFailure == nil || leftover.open != nil { await evidence(for: &r, state, runDir) }
+          if request.captureEvidence, !hasEvidence, r.deviation != .infrastructure || launchFailure == nil || leftover.open != nil { await evidence(for: &r, state, runDir) }
           // The last step of the run that does anything: a prompt that is open now would meet the next run.
           let isLast = number == scenarios.count - 1 && (steps.count == sc.steps.count - 1 || r.status != .passed)
           if isLast, launchFailure == nil, r.status != .error || isPlaybookFault, !Task.isCancelled {

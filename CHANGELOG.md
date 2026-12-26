@@ -23,6 +23,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 - iOS: a tap on a SwiftUI switch landed on its label and did nothing.
 - A prerequisite such as `logged-in` was taken to hold although another playbook had run in between.
+- The same when the app forgets it on every restart: it is now made true again instead of failing the test.
 - The vision model's checksum was missing from run manifests.
 
 ### Security
