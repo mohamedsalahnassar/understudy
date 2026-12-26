@@ -19,7 +19,7 @@ so under **Changed**.
 
    ```bash
    git tag -a v0.1.0-beta.1 -m "v0.1.0-beta.1" && git push origin v0.1.0-beta.1
-   gh release create v0.1.0-beta.1 dist/* --prerelease --title "v0.1.0-beta.1" --notes-file <notes>
+   gh release create v0.1.0-beta.1 dist/install.sh dist/understudy.rb dist/understudy-0.1.0-beta.1-* --prerelease --title "v0.1.0-beta.1" --notes-file <notes>
    ```
 
 6. **Try the published command** from the README on a Mac, once.

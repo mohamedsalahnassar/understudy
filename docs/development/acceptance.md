@@ -41,7 +41,7 @@ of our own (`fixtures/`).
 | A22 | Two people for a changed check (`ORG=1`) | `scripts/org-checks.sh --only twoperson` | one approval is not enough, and the author's doesn't count |
 | A23 | Nothing leaves the Mac (`ORG=1`) | `scripts/zero-egress.sh` on two logins, in a macOS sandbox | no connection beyond this Mac; a planted one is denied |
 | A24 | Stubs, control steps, a look inside, `prove` (`CONTROL=1`) | `understudy prove playbooks/shop-stubs/order-refused.feature.md`; with `ANDROID=1` also `order-refused-android` | exit 0: passes twice, and fails without its last action |
-| A25 | Two devices (`PARALLEL=1`) | `understudy run playbooks/fixture/*.feature.md --parallel 2` with two booted simulators | exit 0, both devices used |
+| A25 | Two devices (`PARALLEL=1`) | `understudy run playbooks/fixture/*.feature.md --parallel 2` with two booted simulators; `DEVICE` and `DEVICE2` name them | exit 0, both devices used |
 
 ## More scripts
 
