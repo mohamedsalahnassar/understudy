@@ -67,7 +67,7 @@ Each device takes the next playbook when it is free; a playbook is never split. 
 understudy prove playbooks/checkout.feature.md
 ```
 
-It answers whether a test is worth trusting. The test has to pass twice (`--times`) from a clean start without a model. Then it runs once more **with the last action of each scenario left out**, and has to fail. It also names
+It answers whether a test is worth trusting. The test has to pass twice (`--times`) from a clean start without a model. Then it runs once more **with the last action of each scenario left out**, and has to fail at a check: a pop-up in the way or a stopped app is no proof. It also names
 steps in free wording, which replay what a model once decided. Exit code: 0 proven, 1 not proven, 2 could not be judged.
 
 Then it looks at **each check**, not only the last ones. Was it true already before the steps in front of it? The answer comes from the screens of the passing run, so it takes no extra run.

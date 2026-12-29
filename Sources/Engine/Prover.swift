@@ -102,7 +102,8 @@ public enum Prover {
     switch w.steps.firstIndex(where: { $0.status == .failed || $0.status == .error }) {
     case nil where w.status == .passed:
       p.canFail = .no; p.detail = "it passes even when \"\(p.omitted!)\" is left out, so its checks don't notice whether that worked"
-    case let f? where f > i && w.steps[f].status == .failed: p.canFail = .yes; p.detail = "without \"\(p.omitted!)\" it fails at: \(w.steps[f].text)"
+    // Only a check that found something else counts. A pop-up in the way or a stopped app would have stopped any test.
+    case let f? where f > i && w.steps[f].status == .failed && w.steps[f].deviation == .assertionFailed: p.canFail = .yes; p.detail = "without \"\(p.omitted!)\" it fails at: \(w.steps[f].text)"
     case let f?: p.detail = "without the last action it stopped at another place, \"\(w.steps[f].text)\": \(w.steps[f].message ?? w.steps[f].status.rawValue)"
     default: p.detail = "the run without the last action could not be judged"
     }
