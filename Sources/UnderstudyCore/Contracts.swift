@@ -137,8 +137,9 @@ public struct ActionOutcome: Codable, Sendable {
 /// What the system wrote down when the app crashed.
 public struct CrashReport: Sendable {
   public var summary: String     // the reason, in one line
-  public var text: String        // the whole report (iOS simulator: an .ips file)
-  public init(summary: String, text: String) { self.summary = summary; self.text = text }
+  public var text: String        // the whole report
+  public var fileExtension: String
+  public init(summary: String, text: String, fileExtension: String) { self.summary = summary; self.text = text; self.fileExtension = fileExtension }
 }
 
 public protocol DeviceDriver: AnyObject, Sendable {

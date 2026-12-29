@@ -28,7 +28,7 @@ enum CrashReports {
     guard let text = try? String(contentsOf: file, encoding: .utf8), let cut = text.firstIndex(of: "\n"),
           let head = object(text[..<cut]), head["bundleID"] as? String == app,
           let body = object(text[cut...]), (body["procPath"] as? String)?.contains(device) == true else { return nil }
-    return CrashReport(summary: summary(body), text: text)
+    return CrashReport(summary: summary(body), text: text, fileExtension: "ips")
   }
 
   private static func object(_ s: Substring) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? [String: Any] }

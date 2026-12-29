@@ -27,7 +27,7 @@ extension RunState {
 
   private func away(_ a: AppAbsence) -> StepFailure {
     switch a {
-    case .notRunning: return StepFailure(deviation: .appStopped, message: "the app is no longer running (\(appId))")
+    case .notRunning: return StepFailure(deviation: .appStopped, message: "the app stopped running (\(appId))")
     case .inBackground: return StepFailure(deviation: .appNotInFront, message: "\(appId) is running, but it is not what the screen shows")
     }
   }

@@ -49,12 +49,14 @@ the vision model can find targets on the screenshot, but checks need readable te
 
 ## A step says `appStopped` or `appNotInFront`
 
-- `appStopped`: the app is no longer running. If it crashed, the message names the reason, and `steps/NNN.crash.ips` is the full report (it opens in Xcode).
-  No reason means that no crash report turned up within ten seconds: something closed the app.
-- `appNotInFront`: the app runs, but something else is on screen, for example Safari after a tap on a link. On iOS other apps can't be read, so
-  no check is made there. A step that starts the app brings it back.
+- `appStopped`: the app is no longer running. If it crashed, the message names the reason, and `steps/NNN.crash.ips` (iOS, opens in Xcode) or
+  `NNN.crash.txt` (Android) is the full report.
+  No reason means that no crash report turned up within some seconds: something closed the app.
+- `appNotInFront`: the app runs, but something else is on screen: on iOS any other app, for example Safari after a tap on a link, because other apps
+  can't be read there; on Android only the home screen. A step that starts the app brings it back.
 
-On Android this isn't noticed yet ([#16](https://github.com/mohamedsalahnassar/understudy/issues/16)).
+On Android another app in front (a browser tab, the file picker) can be part of the flow, so steps and checks go on there. Keep in mind that
+`I should not see "X"` is then about that app.
 
 ## A step says `unexpectedScreen`: a pop-up is in the way
 

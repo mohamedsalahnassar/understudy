@@ -22,7 +22,7 @@ final class VanishingDevice: DeviceDriver, @unchecked Sendable {
     try await app.launch(appId: appId, resetState: resetState, arguments: arguments)
   }
   func terminate(appId: String) async throws {}
-  func crashReport(_ appId: String) async -> CrashReport? { CrashReport(summary: "SIGTRAP, in checkout() with Test1234!", text: "{} Test1234!") }
+  func crashReport(_ appId: String) async -> CrashReport? { CrashReport(summary: "SIGTRAP, in checkout() with Test1234!", text: "{} Test1234!", fileExtension: "ips") }
   func screenshot() async throws -> Screenshot { try await app.screenshot() }
   func waitForSettle(quietMs: Int, timeoutMs: Int) async throws -> Double { 1 }
   func snapshot() async throws -> UITree {
@@ -58,7 +58,7 @@ final class VanishingDevice: DeviceDriver, @unchecked Sendable {
     #expect(r.status == .failed)
     let step = try #require(failing(r))
     #expect(step.index == 2 && step.deviation == .appStopped && step.change?.kind == .regression)
-    #expect(step.message?.contains("no longer running") == true)
+    #expect(step.message?.contains("stopped running") == true)
   }
 
   @Test func theCrashReportIsKeptWithoutSecrets() async throws {
