@@ -77,7 +77,17 @@ import UnderstudyCore
     #expect(i.affected.map(\.id) == ["a"] && i.toRun == ["playbooks/a.feature.md", "playbooks/b.feature.md"])
   }
 
-  @Test func noFallbackWhenSomethingMatchesOrNoAppCodeChanged() {
+  @Test func aMatchedLabelDoesNotHideAPriceRule() throws {
+    let both = priceRule + ImpactFinder.parse(diff).prefix(1)
+    let login = { var b = self.book("login", ["I tap \"Log in\""]); b.1.scenarios[0].tags = []; return b }()
+    let i = ImpactFinder.find(changes: both, playbooks: [login, book("smoke", ["I tap \"Buy\""]), untagged("other")], base: "main")
+    #expect(i.toRun == ["playbooks/login.feature.md", "playbooks/smoke.feature.md"])
+    #expect(try #require(i.fallback).reason.contains("App/Cart.swift"))
+    let none = try #require(ImpactFinder.find(changes: both, playbooks: [login, untagged("other")], base: "main").fallback)
+    #expect(none.playbooks.isEmpty && none.reason.contains("unknown"), "said, but not a reason to run them all")
+  }
+
+  @Test func noFallbackWhenEverythingMatchesOrNoAppCodeChanged() {
     #expect(ImpactFinder.find(changes: priceRule, playbooks: [untagged("a", covers: "App"), untagged("b")], base: "main").fallback == nil)
     let others = ["README.md", "App/CartTests.swift", "playbooks/a.feature.md"].map { ImpactFinder.FileChange(path: $0, added: ["x"]) }
     #expect(ImpactFinder.find(changes: others, playbooks: [untagged("a")], base: "main").fallback == nil)

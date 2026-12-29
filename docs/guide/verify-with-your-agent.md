@@ -86,6 +86,7 @@ understudy run $(understudy affected --paths) --policy offline
 
 A change in logic often has no text to match: a new price rule changes `Total: $36.00`, but that text isn't in the code. When app code changed and no playbook names or covers any of it,
 `affected` says that **the risk is unknown** and lists the playbooks tagged `@smoke`, or all of them when none has that tag. `--paths` prints those too, with a warning on the error output.
+When only part of the change matches, it says so, and adds just those tagged `@smoke`. So it pays to tag a few short tests of what matters most.
 Pictures and versions of dependencies don't count as app code.
 
 ## With pstack

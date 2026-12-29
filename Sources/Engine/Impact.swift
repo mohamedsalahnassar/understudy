@@ -15,10 +15,10 @@ public struct Impact: Codable, Sendable {
   }
   /// A difference in what a playbook expects, for whoever reviews the change.
   public struct CheckChange: Codable, Equatable, Sendable { public var playbook: String, scenario: String, kind: String, check: String }
-  /// App code changed and no playbook names or covers any of it. That is no sign of safety: a changed price rule has no text to match.
+  /// App code changed and no playbook names or covers it, or some of it. That is no sign of safety: a changed price rule has no text to match.
   public struct Fallback: Codable, Equatable, Sendable {
     public var reason: String
-    /// Those tagged `smoke`, or all of them when none is.
+    /// Those tagged `smoke`. When none is: all of them if nothing matched at all, else none.
     public var playbooks: [String]
   }
   public var base: String
@@ -143,12 +143,17 @@ public enum ImpactFinder {
     let open = app.map(\.path).filter { !covered.contains($0) }
     return Impact(base: base, changedFiles: changes.map(\.path), affected: hits.sorted { ($1.score, $0.path) < ($0.score, $1.path) },
                   uncovered: open, newTexts: Array(Set(fresh)).sorted(), checkChanges: [], notes: [],
-                  fallback: !open.isEmpty && covered.isEmpty ? fallback(playbooks.map { ($0.path, $0.playbook) }) : nil)
+                  fallback: open.isEmpty ? nil : fallback(playbooks.map { ($0.path, $0.playbook) }, open: open, partly: !covered.isEmpty))
   }
 
-  private static func fallback(_ books: [(path: String, playbook: Playbook)]) -> Impact.Fallback {
+  private static func fallback(_ books: [(path: String, playbook: Playbook)], open: [String], partly: Bool) -> Impact.Fallback {
     let unknown = "The risk is unknown: app code changed, and no playbook names or covers any of it."
     let smoke = books.filter { b in (b.playbook.meta.tags + b.playbook.scenarios.flatMap(\.tags)).contains { ["smoke", "@smoke"].contains($0.lowercased()) } }
+    if partly {
+      // A new label next to a new price rule: the label finds its test, and nothing would say a word about the price.
+      let some = "Part of the risk is unknown: no playbook names or covers \(open[0])\(open.count == 1 ? "" : " and \(open.count - 1) more")."
+      return .init(reason: some + (smoke.isEmpty ? " None is tagged @smoke, so none is added; think of what else could break." : " Run those tagged @smoke as well."), playbooks: smoke.map(\.path))
+    }
     if books.isEmpty { return .init(reason: unknown + " There are no playbooks to run.", playbooks: []) }
     return .init(reason: unknown + (smoke.isEmpty ? " Run them all; none is tagged @smoke." : " Run at least those tagged @smoke."), playbooks: (smoke.isEmpty ? books : smoke).map(\.path))
   }

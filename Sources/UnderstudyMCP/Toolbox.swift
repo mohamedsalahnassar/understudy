@@ -69,7 +69,7 @@ public struct Toolbox: Sendable {
       tool("affected_playbooks", "Playbooks a change may touch", """
         Compares the working folder with the main branch and lists the playbooks the change may touch, with reasons and the steps likely to fail; \
         changed app files that no playbook answers for; new texts no playbook names; and every check that was added to or removed from a playbook. \
-        `fallback` means that the risk is unknown, not that there is none: app code changed and no playbook matches it. Run the playbooks it names. \
+        `fallback` means that the risk is unknown, not that there is none: app code changed and no playbook matches it, or part of it. Run the playbooks it names as well. \
         Call it before you say that a change to the app is done. It is a list to start from: you know what you changed.
         """,
            ["base": text("Branch or commit to compare with. Default: where this branch left the main branch.")]) { a, _ in try affected(a) },
