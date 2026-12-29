@@ -7,7 +7,6 @@ What we would like to do next, in rough order. Nothing here has a date. If somet
 
 ### 1. A result you can believe
 
-- **A crashed app never passes**: on [iOS](https://github.com/mohamedsalahnassar/understudy/issues/15), on [Android](https://github.com/mohamedsalahnassar/understudy/issues/16), and [the crash report](https://github.com/mohamedsalahnassar/understudy/issues/17) is kept.
 - **`prove` tests [every check](https://github.com/mohamedsalahnassar/understudy/issues/18)**, not only the last one.
 - **`affected` says [what to run when nothing matches](https://github.com/mohamedsalahnassar/understudy/issues/19).**
 - **[Planted bugs](https://github.com/mohamedsalahnassar/understudy/issues/22)**: how many of them are caught, measured before each release.
