@@ -68,6 +68,7 @@ final class Shop: ObservableObject {
 
   init() {
     var first: Screen = f.has("session") ? .products : .login
+    if f.has("crash-start") { fatalError("planted: crash-start") }
     if f.has("skip-login") { first = .products }
     if f.has("expired") { first = .expired }
     if f.has("logged-out") { first = .login }
@@ -176,6 +177,9 @@ final class Shop: ObservableObject {
 
   func add(_ p: Product) {
     if f.has("add-dead") { return }
+    if f.has("crash-add") { fatalError("planted: crash-add") }
+    if f.has("add-refused") { added = true; return }
+    if f.has("add-twice") { cart.append(p) }
     if !f.has("add-drops") { cart.append(p) }
     if apiBase != nil, token != nil {
       api("POST", "/cart/items", ["sku": Shop.sku(p)]) { status, _ in
@@ -226,6 +230,8 @@ final class Shop: ObservableObject {
 
   func placeOrder() {
     if f.has("order-dead") { return }
+    if f.has("crash-order") { fatalError("planted: crash-order") }
+    if f.has("order-late") { DispatchQueue.main.asyncAfter(deadline: .now() + 90) { self.screen = .done }; return }
     guard apiBase != nil else { screen = .done; return }
     let lines = Dictionary(grouping: cart, by: { Shop.sku($0) }).map { ["sku": $0.key, "qty": $0.value.count] as [String: Any] }
     api("POST", "/orders", ["lines": lines, "card": card]) { status, json in

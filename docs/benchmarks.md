@@ -42,6 +42,32 @@ each product. Nobody mentioned tests (26 December 2026).
 
 **Limits:** one run, on our own demo app.
 
+## Bugs put in on purpose
+
+How often a right test passes says little. A test is there to fail when the app is wrong. So our own shop app was broken in 41 ways, one at a time, and the test that should notice ran on each (29 December 2026, iOS
+simulator, no model). Which step has to notice was written down before the run. The unbroken app passed first.
+
+| What was broken | Bugs | Caught, at the expected step |
+|---|---|---|
+| The app crashes: at the start, on a tap | 3 | 3 |
+| A button or switch does nothing | 7 | 7 |
+| A button or switch can't be tapped | 6 | 6 |
+| The wrong screen or product opens, or one is skipped | 6 | 6 |
+| A wrong price or total | 5 | 5 |
+| A wrong, missing or opposite text | 6 | 6 |
+| Something gets lost: a product, what is in the cart | 2 | 2 |
+| A wrong password is accepted | 1 | 1 |
+| Far too slow | 1 | 1 |
+| **In what the tests look at** | **37** | **37** |
+| **In what no check looks at**, such as a wrong total on the last page | 4 | **0** |
+
+- **What it shows:** when a test checks something and the app gets it wrong, Understudy says so, and at the right step.
+- **What it doesn't show:** that *your* tests check the right things. The last row is as important as the one above it: a test sees only what it is asked to look at.
+- **We wrote the app, the bugs and the tests**, and all are simple. How many bugs are caught by tests that a coding agent wrote without knowing them has not been measured yet.
+- Four of the 37 were first counted as caught for the wrong reason. The script had read the result of the login that ran before the test. The step was right in all four, also when they were run again.
+
+Repeat it with `scripts/planted-bugs.py`, about 15 minutes.
+
 ## A login, first time and from memory
 
 The [quickstart](guide/quickstart.md) login of the WebdriverIO demo app, without a simulator window (26 December 2026). The time includes starting the app,

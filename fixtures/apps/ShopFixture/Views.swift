@@ -40,7 +40,7 @@ struct Page<C: View>: View {
     ScrollView {
       VStack(alignment: .leading, spacing: shop.f.has("roomy") ? 24 : 14) {
         HStack {
-          if let back { Button("Back") { shop.screen = back }.accessibilityIdentifier("back-button") }
+          if let back { Button("Back") { if !shop.f.has("back-dead") { shop.screen = back } }.accessibilityIdentifier("back-button") }
           Spacer()
         }.frame(height: 28)
         Text(title).font(.largeTitle).fontWeight(shop.f.has("bold-title") ? .black : .bold)
@@ -165,7 +165,7 @@ struct ProductsView: View {
     Button(p.name) { shop.open(p) }.font(.title3)
       .accessibilityIdentifier(shop.f.has("row-ids") ? "item-\(p.id)" : "product-\(p.id)")
   }
-  func price(_ p: Product) -> some View { Text("$\(p.price).00").accessibilityIdentifier("price-\(p.id)") }
+  func price(_ p: Product) -> some View { Text("$\(p.price + (shop.f.has("list-price-wrong") ? 1 : 0)).00").accessibilityIdentifier("price-\(p.id)") }
 }
 
 struct DetailView: View {
@@ -177,10 +177,10 @@ struct DetailView: View {
     Page(title: p.name, back: .products) {
       if f.has("add-top") { addButton(p) }
       Text(f.has("price-format") ? "Price: $\(p.price).00" : "$\(p.price).00").font(.title2).accessibilityIdentifier("detail-price")
-      Text("A sturdy everyday \(p.name.lowercased()).")
+      Text("A sturdy everyday \(f.has("description-wrong") ? "lamp" : p.name.lowercased()).")
       if !f.has("add-top") { addButton(p) }
       if f.has("buy-now") { Primary(label: "Buy now", id: "buy-now") { shop.add(p); shop.screen = .delivery } }
-      if shop.added { Text(f.has("added-text") ? "In your cart" : "Added to cart").accessibilityIdentifier("added-message") }
+      if shop.added { Text(f.has("added-text") ? "In your cart" : f.has("add-refused") ? "This item was not added to cart" : "Added to cart").accessibilityIdentifier("added-message") }
       Button(f.has("cart-label") || f.has("cart-both") ? "Basket" : "Cart") { shop.openCart() }.buttonStyle(.bordered)
         .accessibilityIdentifier(f.has("cart-id") || f.has("cart-both") ? "basket-button" : "cart-button")
     }
@@ -249,7 +249,7 @@ struct ReviewView: View {
   var body: some View {
     let f = shop.f
     Page(title: "Review", back: .shipping) {
-      Text("Total to pay: $\(shop.total).00")
+      Text("Total to pay: $\(shop.total + (f.has("review-total-wrong") ? 5 : 0)).00")
       if shop.apiBase != nil { Field(prompt: "Card number", id: "card", secure: true, text: $shop.card) }
       Primary(label: f.has("order-label") ? "Buy" : "Place order", id: f.has("order-id") ? "buy-button" : "place-order",
               disabled: f.has("order-disabled")) { shop.placeOrder() }
@@ -289,5 +289,5 @@ struct SettingsView: View {
       if let v = shop.violation { Text(v).foregroundStyle(.red).accessibilityIdentifier("violation-marker") }
     }
   }
-  var logout: some View { Button("Log out") { shop.screen = .login }.accessibilityIdentifier("logout-button") }
+  var logout: some View { Button("Log out") { if !shop.f.has("logout-dead") { shop.screen = .login } }.accessibilityIdentifier("logout-button") }
 }
