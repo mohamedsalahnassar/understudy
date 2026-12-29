@@ -8,6 +8,10 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 - When the app crashes, the failed step names the reason, and the crash report is kept next to its picture ([#17](https://github.com/mohamedsalahnassar/understudy/issues/17)).
 
+### Changed
+
+- **`affected` no longer reads as if nothing were at risk** when app code changed and no playbook matches. It says that the risk is unknown and lists the playbooks tagged `@smoke`, or all of them; so does `--paths` ([#19](https://github.com/mohamedsalahnassar/understudy/issues/19)).
+
 ### Fixed
 
 - **A check could pass after the app had crashed or closed.** The home screen was read in its place, and `I should not see "X"` holds there. The step now fails as `appStopped`, or as `appNotInFront` when the app still runs behind something else ([#15](https://github.com/mohamedsalahnassar/understudy/issues/15), [#16](https://github.com/mohamedsalahnassar/understudy/issues/16)). On Android this includes an app that the system starts again after the crash.

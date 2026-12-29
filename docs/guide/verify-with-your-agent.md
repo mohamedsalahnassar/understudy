@@ -82,6 +82,10 @@ understudy affected --base release/2.4
 understudy run $(understudy affected --paths) --policy offline
 ```
 
+A change in logic often has no text to match: a new price rule changes `Total: $36.00`, but that text isn't in the code. When app code changed and no playbook names or covers any of it,
+`affected` says that **the risk is unknown** and lists the playbooks tagged `@smoke`, or all of them when none has that tag. `--paths` prints those too, with a warning on the error output.
+Pictures and versions of dependencies don't count as app code.
+
 ## With pstack
 
 pstack has skills that build and maintain a way for the agent to verify its work, and they look for a harness the project already has. Understudy can be that harness for a mobile app. When

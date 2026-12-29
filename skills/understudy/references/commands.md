@@ -48,7 +48,7 @@ understudy run login.feature.md --scenario "Wrong password" --data email=b@examp
 
 | Command | Does |
 |---|---|
-| `affected [--base <branch>] [--paths]` | Playbooks a code change may touch, files nobody tests, checks that were changed. Uses git, no model, no device |
+| `affected [--base <branch>] [--paths]` | Playbooks a code change may touch, files nobody tests, checks that were changed. When app code changed and nothing matches, the ones tagged `@smoke`, or all. Uses git, no model, no device |
 | `run $(understudy affected --paths)` | Runs just those |
 | `proposals list` · `accept` · `reject` | Changes that runs suggest, for a person to decide |
 | `review export` | Accepted changes as commits on a new branch |

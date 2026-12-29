@@ -49,6 +49,40 @@ import UnderstudyCore
     #expect(i.uncovered == ["App/Login.swift", "App/Pay.kt"])
   }
 
+  private let priceRule = ImpactFinder.parse("""
+    diff --git a/App/Cart.swift b/App/Cart.swift
+    --- a/App/Cart.swift
+    +++ b/App/Cart.swift
+    @@ -3 +3 @@
+    -    total * 0.9
+    +    total * 0.8
+    """)
+  private func untagged(_ id: String, covers: String? = nil) -> (String, Playbook, String) {
+    var b = book(id, ["I tap \"Buy\""], covers: covers); b.1.scenarios[0].tags = []; return b
+  }
+
+  @Test func aChangeNothingMatchesIsAnUnknownRisk() throws {
+    let some = try #require(ImpactFinder.find(changes: priceRule, playbooks: [untagged("a"), book("b", ["I tap \"Buy\""])], base: "main").fallback)
+    #expect(some.playbooks == ["playbooks/b.feature.md"] && some.reason.contains("unknown"))
+    var c = untagged("c"); c.1.meta.tags = ["Smoke"]
+    #expect(ImpactFinder.find(changes: priceRule, playbooks: [untagged("a"), c], base: "main").fallback?.playbooks == ["playbooks/c.feature.md"])
+    let all = ImpactFinder.find(changes: priceRule, playbooks: [untagged("a"), untagged("b")], base: "main")
+    #expect(all.fallback?.playbooks.count == 2 && all.toRun.count == 2 && all.affected.isEmpty)
+    #expect(ImpactFinder.find(changes: priceRule, playbooks: [], base: "main").fallback?.playbooks == [], "still said when there is nothing to run")
+  }
+
+  @Test func anEditedPlaybookDoesNotHideAnUnknownRisk() {
+    let edited = priceRule + [ImpactFinder.FileChange(path: "playbooks/a.feature.md")]
+    let i = ImpactFinder.find(changes: edited, playbooks: [untagged("a"), untagged("b")], base: "main")
+    #expect(i.affected.map(\.id) == ["a"] && i.toRun == ["playbooks/a.feature.md", "playbooks/b.feature.md"])
+  }
+
+  @Test func noFallbackWhenSomethingMatchesOrNoAppCodeChanged() {
+    #expect(ImpactFinder.find(changes: priceRule, playbooks: [untagged("a", covers: "App"), untagged("b")], base: "main").fallback == nil)
+    let others = ["README.md", "App/CartTests.swift", "playbooks/a.feature.md"].map { ImpactFinder.FileChange(path: $0, added: ["x"]) }
+    #expect(ImpactFinder.find(changes: others, playbooks: [untagged("a")], base: "main").fallback == nil)
+  }
+
   @Test func globs() {
     #expect(ImpactFinder.matches("App/**/*.swift", "App/a/b/C.swift") && ImpactFinder.matches("App/**/*.swift", "App/C.swift"))
     #expect(!ImpactFinder.matches("App/*.swift", "App/a/C.swift") && ImpactFinder.matches("App", "App/a/C.swift") && !ImpactFinder.matches("App", "Apple/C.swift"))
