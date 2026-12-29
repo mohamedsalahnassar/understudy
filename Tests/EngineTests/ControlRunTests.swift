@@ -72,6 +72,38 @@ import UnderstudyCore
     #expect(!p.scenarios[0].problems.isEmpty, "the reason comes from the screens")
   }
 
+  @Test func aCheckInTheMiddleThatWasTrueAllAlongIsNamed() async throws {
+    let p = try await prove(["I should see \"Success\""], actions: ["the app is launched", "I should see \"WEBDRIVER\"", "I tap \"Login\"", "I should see \"Login\"", "I should see \"Email\"",
+                                                                     "I should not see \"Oops\""] + Bench.login.dropFirst(2))
+    #expect(p.proven, "the last check still notices: \(p.scenarios)")
+    let checks = try #require(p.scenarios[0].checks)
+    #expect(checks.map(\.finding) == [.start, .already, .made, .absent, .made], "\(checks)")
+    #expect(checks[1].line == 13 && checks[1].since == "I tap \"Login\"", "the tab bar says Login on every screen")
+    #expect(p.runDirs.count == 3, "no extra run")
+  }
+
+  private func screen(_ labels: String...) -> UITree {
+    UITree(platform: .ios, screenSize: Point(x: 400, y: 800), elements: labels.enumerated().map { UIElement(ref: "e\($0)", role: "text", label: $1, frame: Rect(x: 0, y: Double($0) * 50, width: 300, height: 40)) },
+           capturedAtMs: 0, captureMs: 0)
+  }
+  private func findings(_ steps: [(String, UITree?)], noticed: Int? = nil) -> [CheckProof.Finding] {
+    CheckProofs.of(steps.enumerated().map { ($1.0, $0 + 1) }, after: steps.map(\.1), noticed: noticed).map(\.finding)
+  }
+
+  @Test func whatWasTrueBeforeEachCheck() {
+    let list = screen("Mugs", "Cart"), item = screen("Red mug", "Cart")
+    let launch = ("the app is launched", list as UITree?), back = "I should see \"Mugs\""
+    #expect(findings([launch, ("I tap \"Red\"", item), ("I tap \"Back\"", list), (back, list)]) == [.made], "it was gone in between")
+    #expect(findings([launch, ("I tap \"Red\"", item), ("I should not see \"Mugs\"", item)]) == [.made])
+    #expect(findings([launch, ("I tap \"Red\"", item), ("I should see \"Red mug\"", item), ("I tap \"Buy\"", item), ("I should see \"Red mug\"", item), ("I should not see \"Mugs\"", item)])
+            == [.made, .already, .already], "an earlier step made it true, not this one")
+    #expect(findings([launch, ("I tap \"Red\"", item), ("the order is there [order]", item), ("the picture looks nice", item)]) == [.unknown, .unknown])
+    #expect(findings([launch, ("I tap \"Red\"", item), ("the order is there [order]", item)], noticed: 2) == [.made], "the run without the last action knows better")
+    #expect(findings([launch, ("I tap \"Red\"", nil), ("I tap \"Back\"", list), (back, list)]) == [.unknown], "a screen is missing")
+    #expect(findings([("I tap \"Red\"", item), ("I should see \"Cart\"", item)]) == [.unknown], "no screen from before")
+    #expect(findings([launch, ("I tap \"Cart\"", list), ("I should see \"••••\"", list)]) == [.unknown], "a secret isn't in the kept screens")
+  }
+
   @Test func aTestThatFailsIsNotTriedFurther() async throws {
     let p = try await prove(["I should see \"Nonsense\""])
     #expect(!p.proven && p.error == nil && p.runDirs.count == 1)

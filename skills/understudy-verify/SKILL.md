@@ -98,7 +98,8 @@ Only when the feature is gone, not hidden or moved. Search the other playbooks f
 
 `prove` every playbook you added or whose checks you changed. It replays the test twice from a clean start without a model, then once more **with the last
 action left out**. If it still passes then, its checks don't notice anything, and it says so. Make the check name what the action
-causes, and prove it again. Don't report a test as done that isn't proven, or say plainly why it can't be.
+causes, and prove it again. It also lists checks in the middle that were true already before the steps in front of them. Improve those too, unless they
+are meant that way, and look at the spelling of a text that no screen showed. Don't report a test as done that isn't proven, or say plainly why it can't be.
 
 Then run all affected playbooks once more, on the final build. On both platforms, if the app has both and the change does too.
 

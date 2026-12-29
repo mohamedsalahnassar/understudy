@@ -59,6 +59,8 @@ An agent that writes the code and the test can make both agree on something wron
        look at: "I should see "Welcome"": it was already on the screen before the last action
    ```
 
+   It also names, with their lines, the [checks in the middle](running.md#prove) that were true anyway.
+
    The proof belongs to the file as it was. After an edit, `affected` says *changed since it was proven*.
 2. **Checks can't change quietly.** `affected` compares the playbooks with the main branch and prints each check that came or went. Put it in your pull request, and read those lines first.
 3. **A failed check stays failed.** The program never bends one, and it is the program that judges, not the agent.

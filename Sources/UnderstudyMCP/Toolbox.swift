@@ -76,7 +76,9 @@ public struct Toolbox: Sendable {
       tool("prove_playbook", "Prove a playbook", """
         Tests the test: it must pass twice from a clean start without a model, and it must fail when its last action is left out. \
         Use it on every playbook you wrote or whose checks you changed. `proven` false with canFail `no` means that the test would pass although the app is broken: \
-        give it a better check. Takes about three runs. It drives the simulator or emulator and may reset the data of the app under test.
+        give it a better check. `checks` looks at each check on its own: `already` was true before the steps in front of it, so it says nothing about them; \
+        `start` is about the starting point; `absent` is a text no screen showed, so look at its spelling; `unknown` could not be told from the screens. \
+        Improve an `already` check unless it is meant that way. Takes about three runs. It drives the simulator or emulator and may reset the data of the app under test.
         """,
            ["path": text("The playbook, relative to the project."),
             "platform": text("Default: the playbook's first platform.", oneOf: platforms),

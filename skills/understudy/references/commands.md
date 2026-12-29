@@ -41,7 +41,7 @@ understudy run login.feature.md --scenario "Wrong password" --data email=b@examp
 | `--ci`, `--output` | Machine-readable, strict, merged JUnit/CTRF/Markdown |
 | `--tools`, `--env`, `--assume`, `--approve` | Tool catalogue, its environment, a prerequisite taken as given, a tool that needs a yes |
 
-`prove <files>` tests the test: passes twice from a clean start without a model, and fails without its last action. Exit 0 proven, 1 not, 2 could not be judged.
+`prove <files>` tests the test: passes twice from a clean start without a model, and fails without its last action. Names each check that was true anyway, with its line. Exit 0 proven, 1 not, 2 could not be judged.
 `report <run>` writes the reports again; `--report allure,otel,iso29119` adds formats.
 
 ## Follow the app

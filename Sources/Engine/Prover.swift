@@ -18,6 +18,8 @@ public struct ScenarioProof: Codable, Equatable, Sendable {
   public var problems: [String]
   /// Steps in free wording: they replay from what a model once decided.
   public var learned: [String]
+  /// Each check on its own. Doesn't change the verdict: a check of the starting point is meant to be true before anything is done.
+  public var checks: [CheckProof]?
   public var proven: Bool { runs > 0 && passes == runs && canFail == .yes }
 }
 
@@ -79,7 +81,12 @@ public enum Prover {
                             passes: mine.filter { $0.status == .passed }.count, runs: mine.count, canFail: .unknown, detail: "", problems: [], learned: [])
       p.learned = s.steps.map(\.text).filter { !HeuristicDecider.reads($0) && StepAnnotations.check(in: $0) == nil && StepAnnotations.capture(in: $0) == nil }
       judge(&p, s, mine.last, without.flatMap { $0.scenarios.indices.contains(n) ? $0.scenarios[n] : nil })
-      if mine.last?.status == .passed, let r = results.last { p.problems += doubts(mine.last!, s, runDir: proofRoot.appendingPathComponent(r.runId)) }
+      if let m = mine.last, m.status == .passed, let r = results.last {
+        let seen = screens(m, runDir: proofRoot.appendingPathComponent(r.runId))
+        p.problems += doubts(m, s, seen)
+        let noticed = p.canFail == .yes ? without?.scenarios[n].steps.firstIndex { $0.status == .failed } : nil
+        p.checks = CheckProofs.of(m.steps.map { ($0.text, $0.line) }, after: seen, noticed: noticed)
+      }
       proof.scenarios.append(p)
     }
     return proof
@@ -101,13 +108,15 @@ public enum Prover {
     }
   }
 
+  /// The screen each step ended on; nil where none was kept.
+  private static func screens(_ r: ScenarioResult, runDir: URL) -> [UITree?] {
+    r.steps.map { s in s.treePath.flatMap { try? Data(contentsOf: runDir.appendingPathComponent($0)) }.flatMap { try? EngineJSON.decoder().decode(UITree.self, from: $0) } }
+  }
+
   /// The same judgement the explorer makes, from the screens of a passing run. A typed check asks something else than the screen.
-  private static func doubts(_ r: ScenarioResult, _ s: PlaybookScenario, runDir: URL) -> [String] {
+  private static func doubts(_ r: ScenarioResult, _ s: PlaybookScenario, _ screens: [UITree?]) -> [String] {
     guard let i = lastAction(s.steps), !s.steps[(i + 1)...].contains(where: { StepAnnotations.check(in: $0.text) != nil }) else { return [] }
-    let seen = r.steps.compactMap { step -> (String, UITree)? in
-      guard let p = step.treePath, let d = try? Data(contentsOf: runDir.appendingPathComponent(p)), let t = try? EngineJSON.decoder().decode(UITree.self, from: d) else { return nil }
-      return (step.text, t)
-    }
+    let seen = zip(r.steps, screens).compactMap { step, t in t.map { (step.text, $0) } }
     guard seen.count == r.steps.count, let first = r.steps.first else { return [] }
     return CheckStrength.doubts(seen, clean: isLaunch(first.text) ? seen[0].1 : nil)
   }

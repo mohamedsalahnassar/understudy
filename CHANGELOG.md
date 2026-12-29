@@ -6,6 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 ### Added
 
+- `prove` looks at every check, not only the last ones, and names with its line each one that was true already before the steps in front of it. It takes no extra run ([#18](https://github.com/mohamedsalahnassar/understudy/issues/18)).
 - When the app crashes, the failed step names the reason, and the crash report is kept next to its picture ([#17](https://github.com/mohamedsalahnassar/understudy/issues/17)).
 
 ### Changed
