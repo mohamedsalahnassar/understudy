@@ -80,21 +80,28 @@ struct AffectedCommand: AsyncParsableCommand {
   @OptionGroup var project: ProjectOptions
   @Option(help: "Branch or commit to compare with (default: where this branch left the main branch).") var base: String?
   @Flag(help: "Print JSON.") var json = false
-  @Flag(help: "Print only the paths of the affected playbooks, one a line, for `run`.") var paths = false
+  @Flag(help: "Print only the paths of the playbooks to run, one a line, for `run`. When the risk is unknown, these are the ones tagged @smoke, or all.") var paths = false
 
   func run() async throws {
     let i = try ImpactFinder.run(root: project.root, base: base)
     if json { return say(String(decoding: try EngineJSON.encoder(pretty: true).encode(i), as: UTF8.self)) }
-    if paths { return i.affected.forEach { say(project.project == "." ? $0.path : project.root.appendingPathComponent($0.path).path) } }
+    if paths {
+      if let f = i.fallback { warn("warning: \(f.reason)") }
+      return i.toRun.forEach { say(project.project == "." ? $0 : project.root.appendingPathComponent($0).path) }
+    }
     say("\(i.changedFiles.count) changed \(i.changedFiles.count == 1 ? "file" : "files") since \(i.base)")
-    say(i.affected.isEmpty ? "\nNo playbook names anything this change touches." : "\nRun these:")
+    if i.affected.isEmpty, i.fallback == nil { say("\nNo change to app code was recognised.") } else if !i.affected.isEmpty { say("\nRun these:") }
     for h in i.affected {
       say("  \(h.path)  (\(h.proof))")
       h.reasons.forEach { say("      \($0)") }
       h.atRisk.forEach { say("      likely to fail: \($0)") }
     }
+    if let f = i.fallback {
+      say("\n\(f.reason)"); f.playbooks.prefix(20).forEach { say("  \($0)") }
+      if f.playbooks.count > 20 { say("  and \(f.playbooks.count - 20) more; `--paths` prints them all") }
+    }
     if !i.checkChanges.isEmpty { say("\nWhat the playbooks expect has changed. Someone should agree with each of these:"); i.checkChanges.forEach { say("  \($0.kind == "removed" ? "-" : "+") \($0.check)   (\($0.playbook), \($0.scenario))") } }
-    if !i.uncovered.isEmpty { say("\nChanged, and no playbook answers for it:"); i.uncovered.forEach { say("  \($0)") } }
+    if !i.uncovered.isEmpty { say("\nChanged, and no playbook answers for it, so nothing is known about the risk:"); i.uncovered.forEach { say("  \($0)") } }
     if !i.newTexts.isEmpty { say("\nNew texts no playbook names: " + i.newTexts.prefix(20).map { "\"\($0)\"" }.joined(separator: ", ") + (i.newTexts.count > 20 ? " and \(i.newTexts.count - 20) more" : "")) }
     i.notes.forEach { say("\nnote: \($0)") }
   }

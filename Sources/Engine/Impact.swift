@@ -15,6 +15,12 @@ public struct Impact: Codable, Sendable {
   }
   /// A difference in what a playbook expects, for whoever reviews the change.
   public struct CheckChange: Codable, Equatable, Sendable { public var playbook: String, scenario: String, kind: String, check: String }
+  /// App code changed and no playbook names or covers any of it. That is no sign of safety: a changed price rule has no text to match.
+  public struct Fallback: Codable, Equatable, Sendable {
+    public var reason: String
+    /// Those tagged `smoke`, or all of them when none is.
+    public var playbooks: [String]
+  }
   public var base: String
   public var changedFiles: [String]
   public var affected: [Hit]
@@ -24,12 +30,16 @@ public struct Impact: Codable, Sendable {
   public var newTexts: [String]
   public var checkChanges: [CheckChange]
   public var notes: [String]
+  public var fallback: Fallback?
+  /// What to run: the affected ones, and the fallback when there is one.
+  public var toRun: [String] { let a = affected.map(\.path); return a + (fallback?.playbooks ?? []).filter { !a.contains($0) } }
 }
 
 public enum ImpactFinder {
   /// `covers:` in the front-matter: paths or globs of the code a playbook answers for.
   public static let key = "covers"
-  static let code: Set<String> = ["swift", "m", "mm", "kt", "java", "dart", "ts", "tsx", "js", "jsx", "xml", "storyboard", "xib", "strings", "xcstrings", "json", "arb", "cs", "xaml", "vue"]
+  static let code: Set<String> = ["swift", "m", "mm", "kt", "java", "dart", "ts", "tsx", "js", "jsx", "xml", "storyboard", "xib", "strings", "xcstrings", "json", "arb", "cs", "xaml", "vue",
+                                 "svelte", "css", "scss", "c", "cc", "cpp", "h", "hpp", "kts", "gradle", "plist"]
 
   static func covers(_ p: Playbook) -> [String] {
     guard let raw = p.meta.extra[key]?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return [] }
@@ -130,8 +140,17 @@ public enum ImpactFinder {
       }
     }
     let fresh = perFile.flatMap(\.new).filter { isShown($0) && !named.contains($0.lowercased()) }
+    let open = app.map(\.path).filter { !covered.contains($0) }
     return Impact(base: base, changedFiles: changes.map(\.path), affected: hits.sorted { ($1.score, $0.path) < ($0.score, $1.path) },
-                  uncovered: app.map(\.path).filter { !covered.contains($0) }, newTexts: Array(Set(fresh)).sorted(), checkChanges: [], notes: [])
+                  uncovered: open, newTexts: Array(Set(fresh)).sorted(), checkChanges: [], notes: [],
+                  fallback: !open.isEmpty && covered.isEmpty ? fallback(playbooks.map { ($0.path, $0.playbook) }) : nil)
+  }
+
+  private static func fallback(_ books: [(path: String, playbook: Playbook)]) -> Impact.Fallback {
+    let unknown = "The risk is unknown: app code changed, and no playbook names or covers any of it."
+    let smoke = books.filter { b in (b.playbook.meta.tags + b.playbook.scenarios.flatMap(\.tags)).contains { ["smoke", "@smoke"].contains($0.lowercased()) } }
+    if books.isEmpty { return .init(reason: unknown + " There are no playbooks to run.", playbooks: []) }
+    return .init(reason: unknown + (smoke.isEmpty ? " Run them all; none is tagged @smoke." : " Run at least those tagged @smoke."), playbooks: (smoke.isEmpty ? books : smoke).map(\.path))
   }
 
   static func isTest(_ p: String) -> Bool { p.range(of: #"(^|/)(__tests__|androidTest|test|tests|[A-Za-z]*Tests)/|\.(test|spec)\.[a-z]+$|Tests?\.(swift|kt|java)$|(^|/)(package(-lock)?|tsconfig|composer)\.json$|(^|/)\.[^/]+/"#, options: .regularExpression) != nil }
