@@ -47,8 +47,8 @@ Run `affected`. It compares your work with the main branch:
 - **Affected**: playbooks that name a text you removed or added, or that say they cover a file you changed (`covers:`). *Likely to fail* steps
   name something that is gone.
 - **No playbook answers for it**: files you changed that nothing tests.
-- **The risk is unknown**: app code changed and no playbook matches any of it, for example a changed rule or calculation. That is not "nothing
-  to test". Run the playbooks it lists: those tagged `@smoke`, or all of them. Over MCP this is `fallback`.
+- **The risk, or part of it, is unknown**: app code changed and no playbook matches any of it, for example a changed rule or calculation. That is not "nothing
+  to test". Run the playbooks it lists: those tagged `@smoke`, or all of them if nothing matched. If it lists none, think of what else could break. Over MCP this is `fallback`.
 - **New texts no playbook names**: probably new behaviour without a test.
 
 It matches texts and files. It doesn't know what your change *means*, so add the playbooks you know pass through that screen on their

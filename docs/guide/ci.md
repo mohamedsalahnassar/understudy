@@ -86,7 +86,7 @@ Two jobs on one Mac must not use the same simulator at the same time.
 ## Faster
 
 `--parallel 2` uses two booted simulators, and `--shard 1/3` gives this job a third of the playbooks, for three Macs in a build matrix. The merged reports of a job hold what that job ran.
-Only what a pull request touches: `understudy affected --paths`. If app code changed and no playbook matches it, that prints those tagged `@smoke`, or all. Run the whole suite before a release all the same.
+Only what a pull request touches: `understudy affected --paths`. If app code changed and no playbook matches it, that prints those tagged `@smoke` too, or all if nothing matched. Run the whole suite before a release all the same.
 
 ## GitHub Actions
 

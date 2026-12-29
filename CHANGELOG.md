@@ -11,7 +11,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 ### Changed
 
-- **`affected` no longer reads as if nothing were at risk** when app code changed and no playbook matches. It says that the risk is unknown and lists the playbooks tagged `@smoke`, or all of them; so does `--paths` ([#19](https://github.com/mohamedsalahnassar/understudy/issues/19)).
+- **`affected` no longer reads as if nothing were at risk** when app code changed and no playbook matches. It says that the risk is unknown and lists the playbooks tagged `@smoke`, or all of them; so does `--paths`. When only part of the change matches, it adds those tagged `@smoke` ([#19](https://github.com/mohamedsalahnassar/understudy/issues/19)).
 
 ### Fixed
 
