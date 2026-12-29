@@ -14,7 +14,7 @@ Every run writes these into its [run folder](running.md#run-folder):
 | `result.json` | The full record; all reports are generated from it |
 | `events.jsonl` | The live event stream |
 | `steps/NNN.png`, `NNN.tree.json` | Screenshot and UI tree after each step |
-| `steps/NNN.crash.ips` | iOS: the crash report, when the app crashed during that step |
+| `steps/NNN.crash.ips`, `NNN.crash.txt` | The crash report (iOS, Android), when the app crashed during that step |
 | `steps/popup-NN.png` | Each pop-up that was [closed for you](../spec/PLAYBOOK_FORMAT.md#interruptions), just before its button was pressed |
 
 Write them again, for example after upgrading:

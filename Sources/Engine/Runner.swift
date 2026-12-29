@@ -520,8 +520,8 @@ public final class Runner: @unchecked Sendable {
     guard r.deviation == .appStopped, let crash = await device.crashReport(state.appId) else { return }
     r.message = [r.message, "It crashed: \(state.data.mask(crash.summary))"].compactMap { $0 }.joined(separator: ". ")
     do {
-      try Data(state.data.mask(crash.text).utf8).write(to: dir.appendingPathComponent("\(base).crash.ips"))
-      r.crashReportPath = "steps/\(base).crash.ips"
+      try Data(state.data.mask(crash.text).utf8).write(to: dir.appendingPathComponent("\(base).crash.\(crash.fileExtension)"))
+      r.crashReportPath = "steps/\(base).crash.\(crash.fileExtension)"
     } catch { state.log("warn", "could not keep the crash report of step \(r.index): \(error)") }
   }
 

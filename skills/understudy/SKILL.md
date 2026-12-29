@@ -77,6 +77,6 @@ each step), `stubs.jsonl` (what the app asked the stub server). For a failure re
 | It taps the right thing and nothing happens | An old build on the device, or a control without a role. Try it by hand |
 | Passes alone, fails among others | Data left by another test: add `reset`, or a prerequisite |
 | `could not verify` | A free-form check. Quote the expected text instead |
-| `appStopped` | The app crashed or was closed: a fault of the app. The message has the reason, `steps/NNN.crash.ips` the report |
+| `appStopped` | The app crashed or was closed: a fault of the app. The message has the reason, `steps/NNN.crash.*` the report |
 | `a pop-up is in the way` | Name it under `interruptions`, or add an `if I see …` step |
 | Exit 2 at once | `understudy doctor` |

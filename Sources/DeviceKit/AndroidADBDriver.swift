@@ -12,10 +12,19 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
   private let adb: String, apkPath: String?
   private let screenPx: Point, density: Double
 
+  /// The launch that is being tested. `since` is the device's clock.
+  private struct Launch { var app: String, since: String, home: String?; var process: AndroidProcess?, lookedAt = -1e9 }
+  private var storedLaunch: Launch?
+  private var launched: Launch? {
+    get { lock.withLock { storedLaunch } }
+    set { lock.withLock { storedLaunch = newValue } }
+  }
+
   struct Capture {
     var tree: UITree; var focusedRef: String?; var screenHash: String?; var doneAt: Double
     /// Companion captures only: where each element lives on the device.
     var targets: [String: AndroidTree.Target] = [:]
+    var packages: Set<String> = []
   }
   private let lock = NSLock()
   private var storedCompanion: CompanionClient?
@@ -97,7 +106,7 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
     guard case .success(let t) = parsed, !t.elements.isEmpty else { Self.trace("tree: \(parsed)"); return nil }
     let now = Clock.monoMs()
     let c = Capture(tree: UITree(platform: .android, screenSize: t.screen, elements: t.elements, capturedAtMs: Clock.nowMs(), captureMs: now - t0),
-                    focusedRef: t.focusedRef, screenHash: nil, doneAt: now, targets: t.targets)
+                    focusedRef: t.focusedRef, screenHash: nil, doneAt: now, targets: t.targets, packages: t.packages)
     last = c
     return c
   }
@@ -109,6 +118,37 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
     guard (reply["hidden"] as? Int ?? 0) > 0, ((reply["windows"] as? [Any]) ?? []).isEmpty else { return false }
     guard let last, last.targets.isEmpty else { return true }
     return last.tree.elements.contains { $0.identifier?.hasPrefix("permission_") == true }
+  }
+
+  // MARK: Is it running?
+
+  private func lookAtProcess() async {
+    guard let l = launched, let out = try? await shell(AndroidProcess.script(app: Self.quoted(l.app), since: l.since), timeout: 10).text else { return }
+    let now = AndroidProcess(answer: out, app: l.app)
+    lock.withLock {
+      guard storedLaunch?.since == l.since else { return }       // started again meanwhile
+      storedLaunch?.process = now ?? l.process; storedLaunch?.lookedAt = Clock.monoMs()
+    }
+  }
+
+  /// Looks at the process only when the screen isn't the app's, or when nobody has looked for a while.
+  private func absence(_ shown: Set<String>) async -> AppAbsence? {
+    guard let l = launched else { return nil }
+    let elsewhere = !shown.isEmpty && !shown.contains(l.app)
+    if l.process?.crashed != true, Clock.monoMs() - l.lookedAt > (elsewhere ? 300 : 1_500) { await lookAtProcess() }
+    return AndroidProcess.absence(of: l.app, shown: shown, home: l.home, process: launched?.process)
+  }
+
+  public func crashReport(_ appId: String) async -> CrashReport? {
+    guard let l = launched, l.app == appId else { return nil }
+    let end = Clock.monoMs() + 3_000
+    while true {
+      if let log = try? await shell("logcat -b crash -d -v threadtime -T \(Self.quoted(l.since))", timeout: 10).text, let c = AndroidProcess.crash(of: appId, in: log) {
+        return CrashReport(summary: AndroidProcess.summary(c, app: appId), text: c.joined(separator: "\n") + "\n", fileExtension: "txt")
+      }
+      guard Clock.monoMs() < end, !Task.isCancelled else { return nil }
+      try? await Task.sleep(nanoseconds: 500_000_000)
+    }
   }
 
   // MARK: adb
@@ -132,6 +172,12 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
   private static let reuseMs = 2_000.0
 
   public func snapshot() async throws -> UITree {
+    var tree = try await read()
+    tree.absence = await absence(last?.packages ?? [])
+    return tree
+  }
+
+  private func read() async throws -> UITree {
     let t0 = Clock.monoMs()
     if let c = await companionCapture(since: t0) { return c.tree }
     if let l = last, let h = l.screenHash, t0 - l.doneAt < Self.reuseMs,
@@ -157,7 +203,7 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
       if r.text.contains("</hierarchy>") {
         let t = try AndroidTree(xml: r.text, density: density, screenPx: screenPx), now = Clock.monoMs()
         let c = Capture(tree: UITree(platform: .android, screenSize: t.screen, elements: t.elements, capturedAtMs: Clock.nowMs(), captureMs: now - t0),
-                        focusedRef: t.focusedRef, screenHash: hashes.count == 2 && hashes[0] == hashes[1] ? hashes[0] : nil, doneAt: now)
+                        focusedRef: t.focusedRef, screenHash: hashes.count == 2 && hashes[0] == hashes[1] ? hashes[0] : nil, doneAt: now, packages: t.packages)
         last = c
         return c
       }
@@ -215,7 +261,15 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
     return nil
   }
 
+  /// A look at the app's process takes about as long as the shortest wait, so it is done meanwhile.
   public func waitForSettle(quietMs: Int, timeoutMs: Int) async throws -> Double {
+    async let looked: Void = lookAtProcess()
+    let ms = try await settle(quietMs: quietMs, timeoutMs: timeoutMs)
+    await looked
+    return ms
+  }
+
+  private func settle(quietMs: Int, timeoutMs: Int) async throws -> Double {
     let t0 = Clock.monoMs()
     if companion != nil, let elapsed = await companionSettle(quietMs: quietMs, timeoutMs: timeoutMs) { return elapsed }
     var reference: [UInt8]?, quietSince = t0
@@ -474,12 +528,17 @@ public final class AndroidADBDriver: DeviceDriver, @unchecked Sendable {
       let r = try await shell("pm clear \(app)").text
       guard r.contains("Success") else { throw UnderstudyError("app.reset", "could not clear the data of \(appId): \(r.prefix(200))") }
     }
+    let facts = try await shell("date '+%m-%d %H:%M:%S.%N'; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").text
+      .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+    launched = Launch(app: appId, since: AndroidProcess.time(facts.first ?? ""), home: facts.last.flatMap { $0.contains("/") ? $0.components(separatedBy: "/").first : nil })
     let started = try await shell((["am start -W -n", Self.quoted(activity)] + arguments.map(Self.quoted)).joined(separator: " ") + " 2>&1", timeout: 60).text
     guard !started.contains("Error") else { throw UnderstudyError("app.launch", started.prefix(300).description) }
     // React Native draws an empty window first; the app is ready once something readable is in it.
     let t0 = Clock.monoMs()
     while Clock.monoMs() - t0 < 30_000 {
-      guard let t = try? await dump(since: Clock.monoMs()).tree, t.elements.contains(where: { $0.label != nil }) else { continue }
+      let read = try? await dump(since: Clock.monoMs())
+      if let c = read, await absence(c.packages) == .notRunning { throw UnderstudyError(UnderstudyError.appStopped, "the app stopped while it was starting (\(appId))") }
+      guard let t = read?.tree, t.elements.contains(where: { $0.label != nil }) else { continue }
       // A system prompt (permission, crash) may hold the focus instead: after a while the caller has to see it.
       if Clock.monoMs() - t0 > 10_000 { return }
       if try await shell("dumpsys window displays | grep mCurrentFocus").text.contains(appId + "/") { return }

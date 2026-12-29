@@ -16,7 +16,7 @@ Worth knowing before you change it:
 - **The hardware keyboard** is switched on during a run (`SimKeyboard`), so the on-screen one doesn't cover the app.
 - **An alert can leave a moment without any elements.** The driver reads again for up to 1.5 s before it believes an empty screen; otherwise `I should not see "X"` could pass on nothing.
 - **Whose screen is it?** After a crash the helper reads the home screen. The driver says so (`UITree.absence`), and the engine decides, does and checks nothing on such a screen
-  (`Sources/Engine/AppPresence.swift`). A system prompt over the app doesn't count as absence. The Android driver doesn't say it yet.
+  (`Sources/Engine/AppPresence.swift`). A system prompt over the app doesn't count as absence.
 - **XCTest never returns from reading an app that ends at that very moment**, and the helper answers nothing else after that. The driver watches the app's process, which is a process of the Mac, and
   replaces the helper after 5 s.
 - **Starting an app** takes about 4 s for the demo app: 3 s are its own splash screen.
@@ -44,6 +44,9 @@ Worth knowing before you change it:
 - Right after a `uiautomator dump`, Android keeps accessibility services away for about 3 s. The driver waits for windows to come back before it falls back.
 - The service has to be enabled again after every install, and an APK signed with another key can't replace the installed one.
 - **Bump `VERSION` in `companion/android/build.sh`** with every change of behaviour; the Mac side installs a companion with another number again.
+- **Has the app stopped?** (`AndroidProcess.swift`) Being in front proves nothing: after a crash Android may start the app again on the screen before. So the driver reads the crash log since the
+  launch, with `pidof`, in one `adb` call. That takes about 0.2 s, so it runs while the driver waits for the screen to settle. Whose windows are on screen comes with every read, at no cost.
+- Another app in front is not a fault on Android, only the launcher is. The system may even end the app behind a browser tab to save memory.
 - `uiautomator` lists elements behind the keyboard. The driver closes the keyboard before it taps there.
 - A physical phone is never picked by itself; it has to be named with `--device`. No physical device has been tried.
 - React Native puts `testID` into the content description. `button-LOGIN` around the text "LOGIN" becomes the identifier.

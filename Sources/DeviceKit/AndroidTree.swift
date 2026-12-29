@@ -10,6 +10,8 @@ struct AndroidTree {
   let density: Double  // pixels per dp
   /// Companion trees only: where each element lives, so a node action can find it again.
   var targets: [String: Target] = [:]
+  /// The apps whose windows are on screen.
+  var packages: Set<String> = []
 
   /// A node as the companion addresses it: window and child indices ("0.2.1"), plus what it looked like, to refuse a stale one.
   struct Target: Equatable { var path: String; var bounds: [Int]; var cls: String }
@@ -23,6 +25,7 @@ struct AndroidTree {
     }
     let sideways = ["1", "3"].contains(root.attribute(forName: "rotation")?.stringValue ?? "0")
     screen = Point(x: (sideways ? screenPx.y : screenPx.x) / density, y: (sideways ? screenPx.x : screenPx.y) / density)
+    packages = Set(Self.nodes(root).compactMap { $0.attribute(forName: "package")?.stringValue }.filter { !$0.isEmpty })
     for n in Self.nodes(root) { _ = visit(Node(n)) }
     dropCovered(from: 0)
     markTabs()
@@ -37,6 +40,7 @@ struct AndroidTree {
     for w in windows {
       guard let root = w["root"] as? [String: Any], let index = w["w"] as? Int else { continue }
       let from = elements.count
+      if let p = w["pkg"] as? String { packages.insert(p) }
       if let n = Node(json: root, path: String(index)) { _ = visit(n) }
       dropCovered(from: from)
     }
