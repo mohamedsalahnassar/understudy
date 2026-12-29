@@ -6,7 +6,7 @@ import UnderstudyCore
 
 struct ProveCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "prove", abstract: "Test the test: it must pass twice without a model, and fail when its last action is left out.",
+    commandName: "prove", abstract: "Test the test: it must pass twice without a model, and fail when its last action is left out. Names the checks that were true anyway.",
     discussion: "Exit code: 0 proven, 1 not proven, 2 could not be judged. Nothing is learned or recorded; the runs are in \(Brand.workDirName)/proofs/runs.")
 
   @Argument(help: "Playbook files.") var playbooks: [String]
@@ -65,9 +65,29 @@ struct ProveCommand: AsyncParsableCommand {
       out.append("      passed \(s.passes) of \(s.runs) \(s.runs == 1 ? "time" : "times") without a model")
       out.append("      \(s.detail)")
       out += s.problems.map { "      look at: \($0)" }
+      out += checks(s).map { "      \($0)" }
       if !s.learned.isEmpty { out.append("      free wording, replayed from what a model decided: " + s.learned.map { "\"\($0)\"" }.joined(separator: ", ")) }
     }
     if let e = p.error { out.append("  ! could not be judged: \(e)") }
+    return out
+  }
+
+  /// The checks a reader should look at, with their lines. Those a step in front of them made true are only counted.
+  static func checks(_ s: ScenarioProof) -> [String] {
+    guard let all = s.checks, !all.isEmpty else { return [] }
+    let made = all.filter { $0.finding == .made }.count
+    var out = ["\(made) of \(all.count) \(all.count == 1 ? "check" : "checks") \(made == 1 ? "was" : "were") made true by the steps before"]
+    for c in all where !s.problems.contains(where: { $0.hasPrefix("\"\(c.text)\":") }) {
+      let name = "line \(c.line), \(c.text): "
+      switch c.finding {
+      case .made, .unknown: break
+      case .already: out.append(name + "it was true already before \"\(c.since ?? "")\", so it doesn't show whether that worked")
+      case .start: out.append(name + "it is about the starting point; nothing was done before it")
+      case .absent: out.append(name + "no screen showed that text, so it only notices if it turns up; is it spelled as in the app?")
+      }
+    }
+    let unknown = all.filter { $0.finding == .unknown }.map { "\($0.line)" }
+    if !unknown.isEmpty { out.append("\(unknown.count == 1 ? "line" : "lines") \(unknown.joined(separator: ", ")): the screens can't tell whether that was true before") }
     return out
   }
 }

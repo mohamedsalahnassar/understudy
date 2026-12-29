@@ -68,7 +68,19 @@ understudy prove playbooks/checkout.feature.md
 ```
 
 It answers whether a test is worth trusting. The test has to pass twice (`--times`) from a clean start without a model. Then it runs once more **with the last action of each scenario left out**, and has to fail. It also names
-checks that were true before the last action, and steps in free wording, which replay what a model once decided. Exit code: 0 proven, 1 not proven, 2 could not be judged.
+steps in free wording, which replay what a model once decided. Exit code: 0 proven, 1 not proven, 2 could not be judged.
+
+Then it looks at **each check**, not only the last ones. Was it true already before the steps in front of it? The answer comes from the screens of the passing run, so it takes no extra run.
+
+| It says | Meaning | Do |
+|---|---|---|
+| made true by the steps before | A step in front of it made it true | Nothing |
+| it was true already | It holds whether or not those steps worked | Name something they cause, unless it is meant that way: "I am still on this page" |
+| it is about the starting point | Nothing is done before it | Nothing, if you mean to check where the test begins |
+| no screen showed that text | `I should not see "Eror"` holds on every screen | Look at the spelling |
+| the screens can't tell | A check of the backend, free wording, a secret, or a screen that wasn't kept | Judge it yourself |
+
+This doesn't change the verdict or the exit code: a check like that can be there on purpose.
 
 The proof is kept in `.understudy/proofs` with the file's checksum, and `affected`, `list_playbooks` and the skills show whether it still counts. It says nothing about whether the
 test checks the *right* thing.

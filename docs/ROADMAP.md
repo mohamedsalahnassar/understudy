@@ -7,8 +7,6 @@ What we would like to do next, in rough order. Nothing here has a date. If somet
 
 ### 1. A result you can believe
 
-- **`prove` tests [every check](https://github.com/mohamedsalahnassar/understudy/issues/18)**, not only the last one.
-- **`affected` says [what to run when nothing matches](https://github.com/mohamedsalahnassar/understudy/issues/19).**
 - **[Planted bugs](https://github.com/mohamedsalahnassar/understudy/issues/22)**: how many of them are caught, measured before each release.
 - **[Android on a device in CI](https://github.com/mohamedsalahnassar/understudy/issues/21)**, every week like iOS.
 
