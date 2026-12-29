@@ -11,13 +11,13 @@ What is different, when to choose which, and how they go together. We wrote this
 | Platforms | iOS, Android | iOS | Android | iOS, Android, more | iOS, Android, web | iOS, Android (React Native) | Android |
 | Who finds the button | the program, by what a person sees; then remembers it | your query | your matcher | your selector | text or id you write | your matcher | an AI agent |
 | AI model in a repeated run | none, as a rule | none | none | none | none, as a rule | none | an agent carries it out |
-| Knows which tests a code change touches | **yes** (`affected`) | no | no | no | not that we found | no | not that we found |
-| Tests the test | **yes** (`prove`) | no | no | no | not that we found | no | not that we found |
-| Instructions for coding agents | five skills and an MCP server | general tools | general tools | general tools | an MCP server | general tools | inside the IDE and its command line |
+| Knows which tests a code change touches | **partly** (`affected`): by texts and files, so it can miss some, and says when it can't tell | no | no | no | not that we found | no | not that we found |
+| Tests the test | **yes**, when you ask (`prove`) | no | no | no | not that we found | no | not that we found |
+| For coding agents | five skills and an MCP server | general tools | general tools | MCP servers from [Appium](https://github.com/appium/appium-mcp) and [WebdriverIO](https://github.com/webdriverio/mcp), which also write tests | an MCP server that writes, runs and debugs tests | general tools | inside the IDE and its command line |
 | Fakes the server | built in | in your code | in your code | in your code | through scripts or your own server | in your code | not that we found |
 | Looks inside the app | database, files, settings (read only) | through what you build in | **yes, everything**: runs in the app's process | little | no | some, waits for the app's work | no |
 | At the same time | several simulators on a Mac, several Macs | several simulators, built into Xcode | several devices | several devices, large farms | several devices, its cloud | several devices | see its page |
-| Real phones | **not yet** | yes | yes | yes | Android; for iOS see its documentation | Android | the device you select |
+| Real phones | **not yet** | yes | yes | yes | Android; not iOS through its MCP server | Android | the device you select |
 | Runs on | a Mac with Apple silicon | a Mac | Mac, Windows, Linux | Mac, Windows, Linux | Mac, Windows, Linux | Mac; Linux for Android | where Android Studio runs |
 | Age | a beta from December 2026 | many years | many years | many years | years | years | new |
 
@@ -30,7 +30,7 @@ idle and can replace any part of it. If your team writes and looks after such te
 |---|---|---|
 | **To write one** | a developer writes code, builds a test target and waits for the compiler | a person or an agent writes sentences; nothing is compiled |
 | **iOS and Android** | two tests, in two languages | one file, if both apps use the same words |
-| **When a button is renamed** | the test breaks until somebody changes the code | often found again; the step then waits for a person's yes. A *check* on the old name still fails |
+| **When a button is renamed** | a test that uses a stable identifier goes on; one that uses the text breaks until somebody changes the code | often found again; the step then waits for a person's yes. A *check* on the old name still fails |
 | **When a coding agent works on the app** | it can write such tests, and it can also quietly change what they expect | the skill makes it name every changed check, and `affected` prints them from git |
 | **Speed** | no server or helper in between; Espresso is the fastest of all | the login of the demo app takes 11 s on iOS and 7 s on Android, start included. We haven't measured the same test in code |
 | **Reach** | everything code can do | the steps of the [phrasebook](../skills/understudy-import/references/step-phrasebook.md), stubs, a look into the app's data, and your own scripts and API |
@@ -85,9 +85,21 @@ flowchart LR
 
 ## Against Maestro
 
-Maestro has the same wish: short tests without code. It is older, has a cloud and a visual editor, and its flows know loops, conditions and JavaScript. Choose it for a proven tool of
-that kind. Understudy adds what we found missing there: the steps are sentences a product owner can read, a test must prove that it can fail, a code change is matched to its tests, and a renamed button waits for a yes
-instead of breaking the flow.
+This is the closest tool, and the one to look at first. It is older, has a cloud and a visual editor, and its flows know loops, conditions and JavaScript. It also does what we do for coding agents:
+[the agent checks its change in the running app, saves the flow, and CI repeats it without an agent](https://maestro.dev/blog/agentic-testing-mobile-ui) (December 2026).
+
+So that isn't the difference. What we did not find in its documentation is an answer to the next question: **is the test that the agent saved worth anything?**
+
+- `prove` leaves out the last action and expects the test to fail. It also names each check that was true anyway.
+- Checks that were changed or removed are printed from git, so that a person sees them.
+- A renamed button waits for a person's yes, and a check on the old name still fails.
+
+The steps are also sentences instead of YAML, which is a matter of taste. If you have Maestro flows that work, keep them. If the question above doesn't trouble you, Maestro is the more mature choice.
+
+## Against tools that let an agent use a phone
+
+[agent-device](https://agent-device.dev/docs/replay-e2e) and [mobile-mcp](https://github.com/mobile-next/mobile-mcp) give an agent eyes and hands on a simulator, an emulator or a phone. For a quick look at a change they are enough, and mobile-mcp also reaches
+real iPhones. agent-device can record what the agent did and repeat it, on its own or as a suite; when a step no longer fits it suggests a repair and leaves the script alone. Neither page says anything about whether a saved test can fail.
 
 ## Against an AI agent that tests every time
 
@@ -99,7 +111,8 @@ after that ([measured](benchmarks.md#a-login-first-time-and-from-memory)).
 
 | Your case | Take |
 |---|---|
-| A coding agent changes your app, and you want proof on a simulator | Understudy |
+| A coding agent changes your app, and you want to see it work | Maestro, agent-device, mobile-mcp or Understudy |
+| A coding agent writes your tests, and you want to know whether they notice a fault | Understudy |
 | Few or no UI tests, iOS and Android | Understudy, or Maestro |
 | Product people or testers should read and write the tests | Understudy, or Cucumber if you have the code behind it |
 | Release sign-off on real phones, many models | XCUITest and Espresso, or Appium with a device farm |
@@ -113,6 +126,7 @@ after that ([measured](benchmarks.md#a-login-first-time-and-from-memory)).
 [Espresso](https://developer.android.com/training/testing/espresso) ·
 [Appium, parallel tests](https://appium.github.io/appium.io/docs/en/advanced-concepts/parallel-tests) ·
 [WebdriverIO's mock is for browsers](https://webdriver.io/docs/api/browser/mock) ·
-[Maestro documentation](https://docs.maestro.dev/), [its MCP server](https://docs.maestro.dev/getting-started/maestro-mcp), [several devices](https://docs.maestro.dev/maestro-flows/flow-control-and-logic/specify-and-start-devices) ·
+[Maestro documentation](https://docs.maestro.dev/), [its MCP server](https://docs.maestro.dev/get-started/maestro-mcp), [agents](https://maestro.dev/blog/agentic-testing-mobile-ui), [several devices](https://docs.maestro.dev/maestro-flows/flow-control-and-logic/specify-and-start-devices) ·
 [Detox](https://github.com/wix/Detox) ·
-[Journeys for Android Studio](https://developer.android.com/studio/gemini/journeys)
+[Journeys for Android Studio](https://developer.android.com/studio/gemini/journeys), [on the command line](https://developer.android.com/tools/agents/android-cli/journeys) ·
+[Appium MCP](https://github.com/appium/appium-mcp) · [WebdriverIO MCP](https://github.com/webdriverio/mcp) · [agent-device](https://agent-device.dev/docs/replay-e2e) · [mobile-mcp](https://github.com/mobile-next/mobile-mcp)
