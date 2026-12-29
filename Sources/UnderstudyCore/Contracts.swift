@@ -41,15 +41,23 @@ public struct UIElement: Codable, Hashable, Sendable {
   }
 }
 
+/// Why a screen that was read is not the app under test.
+public enum AppAbsence: String, Codable, Sendable {
+  case notRunning        // it crashed, or something closed it
+  case inBackground      // it runs, but something else is in front
+}
+
 public struct UITree: Codable, Sendable {
   public var platform: Platform
   public var screenSize: Point       // device points (width, height)
   public var elements: [UIElement]   // flattened, document order
   public var capturedAtMs: Double
   public var captureMs: Double       // how long the snapshot took
-  public init(platform: Platform, screenSize: Point, elements: [UIElement], capturedAtMs: Double, captureMs: Double) {
+  /// Set when the elements are not the app's. Nil when they are, when a system prompt lies over it, and when the driver can't say.
+  public var absence: AppAbsence?
+  public init(platform: Platform, screenSize: Point, elements: [UIElement], capturedAtMs: Double, captureMs: Double, absence: AppAbsence? = nil) {
     self.platform = platform; self.screenSize = screenSize; self.elements = elements
-    self.capturedAtMs = capturedAtMs; self.captureMs = captureMs
+    self.capturedAtMs = capturedAtMs; self.captureMs = captureMs; self.absence = absence
   }
   public func element(_ ref: String) -> UIElement? { elements.first { $0.ref == ref } }
   /// Compact text form fed to tree deciders, one element per line: `@e7 button "Login" id=button-LOGIN`.
@@ -126,6 +134,13 @@ public struct ActionOutcome: Codable, Sendable {
   }
 }
 
+/// What the system wrote down when the app crashed.
+public struct CrashReport: Sendable {
+  public var summary: String     // the reason, in one line
+  public var text: String        // the whole report (iOS simulator: an .ips file)
+  public init(summary: String, text: String) { self.summary = summary; self.text = text }
+}
+
 public protocol DeviceDriver: AnyObject, Sendable {
   var info: DeviceInfo { get }
   func launch(appId: String, resetState: Bool, arguments: [String]) async throws
@@ -145,6 +160,8 @@ public protocol DeviceDriver: AnyObject, Sendable {
   func permissionRequester() async -> String?
   /// What the system calls an app in its prompts, when the platform can say.
   func appName(_ appId: String) async -> String?
+  /// The report of a crash since the latest launch. It may wait some seconds for it; nil when there is none or the driver can't get it.
+  func crashReport(_ appId: String) async -> CrashReport?
 }
 
 public extension DeviceDriver {
@@ -157,6 +174,7 @@ public extension DeviceDriver {
   func foregroundApp() async -> String? { nil }
   func permissionRequester() async -> String? { nil }
   func appName(_ appId: String) async -> String? { nil }
+  func crashReport(_ appId: String) async -> CrashReport? { nil }
 }
 
 public protocol DeviceProvider: Sendable {
@@ -341,6 +359,8 @@ public enum DeviationKind: String, Codable, Sendable {
   case elementNotFound      // could not resolve the target on screen
   case unexpectedScreen     // an interrupt / different screen appeared
   case actionFailed         // injection failed
+  case appStopped           // the app under test is no longer running: it crashed or was closed -> real failure, never healed
+  case appNotInFront        // the app runs, but something else is on screen
   case timeout
   case infrastructure       // device / model / permissions problem, not the app
 }
@@ -380,6 +400,7 @@ public struct StepResult: Codable, Sendable {
   public var change: ChangeClassification?    // What kind of app change explains a deviation (nil = none classified)
   public var pendingReview: Bool?             // Passed only via a fallback that changed stored memory; a proposal awaits review. Never set on assertion steps
   public var toolCalls: [ToolCallRecord]?     // Tool calls made by this step (backend checks), redacted
+  public var crashReportPath: String?         // Relative to the run directory; with deviation appStopped, when the system wrote one
   public init(index: Int, keyword: String, text: String, line: Int, status: Status, lane: Lane? = nil, resolvedBy: String? = nil,
               actions: [PlannedAction] = [], outcomes: [ActionOutcome] = [], models: [ModelUsage] = [],
               deviation: DeviationKind = .none, message: String? = nil, durationMs: Double = 0, settleMs: Double? = nil,
@@ -766,6 +787,8 @@ public struct UnderstudyError: Error, CustomStringConvertible, Sendable {
   public var code: String
   public var message: String
   public init(_ code: String, _ message: String) { self.code = code; self.message = message }
+  /// A driver's word for: the app under test stopped by itself.
+  public static let appStopped = "app.stopped"
   public var description: String { "[\(code)] \(message)" }
 }
 

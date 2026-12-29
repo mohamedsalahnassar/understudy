@@ -204,7 +204,7 @@ public final class Runner: @unchecked Sendable {
             r.status = f.status; r.deviation = f.deviation; r.message = data.mask(f.message)
             // The app was restarted since a remembered prerequisite was made true, and may have forgotten it. Nothing has been done or
             // checked yet, so making it true again and repeating this step is what a run on its own would have done.
-            if number == 0, launchFailure == nil, f.status == .failed, assertions == 0, exec.outcomes.isEmpty,
+            if number == 0, launchFailure == nil, f.status == .failed, f.deviation != .appStopped, assertions == 0, exec.outcomes.isEmpty,
                steps.allSatisfy({ $0.actions.allSatisfy { $0.kind == .launch } }), let stale = plan.map({ planner.remembered(requires, $0) }), !stale.isEmpty {
               if request.captureEvidence { await evidence(for: &r, state, runDir); hasEvidence = true }
               let names = data.mask(stale.map(\.raw).joined(separator: ", "))
@@ -413,6 +413,10 @@ public final class Runner: @unchecked Sendable {
           if a.advisory { r.status = .passed; r.deviation = .none; out.warning = data.mask("advisory check [\(ref.id)] could not run: \(why)") }
           else { out.blocked = BlockedReason(kind: kind, message: data.mask("[\(ref.id)] \(why)"), tool: tool) }
         }
+      } else if a.judge != nil, (try? await state.snapshot()) != nil, let gone = await state.absenceNow() {
+        // Also when the check is only advisory: that the app has gone is not a matter of opinion.
+        r.status = gone.status; r.deviation = gone.deviation; r.message = data.mask(gone.message)
+        if state.request.captureEvidence { await evidence(for: &r, state, runDir) }
       } else if let claim = a.judge {
         r.lane = .judge
         let (verdict, models, problem) = await TypedCheck.judge(claim, state: state, lanes: lanes)
@@ -513,6 +517,12 @@ public final class Runner: @unchecked Sendable {
       try EngineJSON.encoder(pretty: true).encode(state.data.map(tree, state.data.mask)).write(to: dir.appendingPathComponent("\(base).tree.json"))
       r.treePath = "steps/\(base).tree.json"
     } catch { state.log("warn", "no UI tree for step \(r.index): \(error)") }
+    guard r.deviation == .appStopped, let crash = await device.crashReport(state.appId) else { return }
+    r.message = [r.message, "It crashed: \(state.data.mask(crash.summary))"].compactMap { $0 }.joined(separator: ". ")
+    do {
+      try Data(state.data.mask(crash.text).utf8).write(to: dir.appendingPathComponent("\(base).crash.ips"))
+      r.crashReportPath = "steps/\(base).crash.ips"
+    } catch { state.log("warn", "could not keep the crash report of step \(r.index): \(error)") }
   }
 
   /// The one place that feeds the App Map: the screen a step ended on and what it did to get there.

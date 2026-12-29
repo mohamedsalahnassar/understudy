@@ -48,7 +48,7 @@ enum TypedCheck {
     guard let j = lanes.judge else { return (nil, [], nil) }
     guard !state.request.expectZeroModelCalls else { return (nil, [], "a judge check needs a model, and this run expects none") }
     do {
-      let tree = try await state.snapshot()
+      let tree = try await state.ofTheApp(try await state.snapshot())
       let shot = state.permitsModelImage(tree) ? try? await state.device.screenshot() : nil
       let a = Assertion(kind: .freeform, statement: state.data.engineText(claim))
       let (v, u) = try await j.judge(a, tree: state.data.map(tree, state.data.tokenise), screenshot: shot)
@@ -60,7 +60,7 @@ enum TypedCheck {
   static func capture(_ cap: (body: String, name: String, example: String?), state: RunState, timing: EngineTiming) async throws -> String {
     let deadline = Clock.monoMs() + timing.assertWindowMs
     while true {
-      let tree = try await state.snapshot()
+      let tree = try await state.ofTheApp(try await state.snapshot())
       if let v = find(cap, in: tree) { return v }
       guard Clock.monoMs() < deadline else { break }
       try await state.pause()

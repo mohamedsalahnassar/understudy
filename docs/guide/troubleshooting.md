@@ -47,6 +47,15 @@ the vision model can find targets on the screenshot, but checks need readable te
   [phrasebook form](playbooks.md#steps-that-need-no-model). Rephrase it, or use `--policy local`.
 - On Android an open keyboard is closed before the tap. On iOS the on-screen keyboard stays away during a run.
 
+## A step says `appStopped` or `appNotInFront`
+
+- `appStopped`: the app is no longer running. If it crashed, the message names the reason, and `steps/NNN.crash.ips` is the full report (it opens in Xcode).
+  No reason means that no crash report turned up within ten seconds: something closed the app.
+- `appNotInFront`: the app runs, but something else is on screen, for example Safari after a tap on a link. On iOS other apps can't be read, so
+  no check is made there. A step that starts the app brings it back.
+
+On Android this isn't noticed yet ([#16](https://github.com/mohamedsalahnassar/understudy/issues/16)).
+
 ## A step says `unexpectedScreen`: a pop-up is in the way
 
 The message quotes the pop-up and its buttons. If it belongs to the flow, add a step for it (`I tap "Allow"`). If it doesn't,

@@ -15,6 +15,10 @@ Worth knowing before you change it:
   outside.
 - **The hardware keyboard** is switched on during a run (`SimKeyboard`), so the on-screen one doesn't cover the app.
 - **An alert can leave a moment without any elements.** The driver reads again for up to 1.5 s before it believes an empty screen; otherwise `I should not see "X"` could pass on nothing.
+- **Whose screen is it?** After a crash the helper reads the home screen. The driver says so (`UITree.absence`), and the engine decides, does and checks nothing on such a screen
+  (`Sources/Engine/AppPresence.swift`). A system prompt over the app doesn't count as absence. The Android driver doesn't say it yet.
+- **XCTest never returns from reading an app that ends at that very moment**, and the helper answers nothing else after that. The driver watches the app's process, which is a process of the Mac, and
+  replaces the helper after 5 s.
 - **Starting an app** takes about 4 s for the demo app: 3 s are its own splash screen.
 - `simctl pbcopy` has no effect on iOS 27.3, so there is no clipboard fallback.
 - **Only one XCTest session** can run on a simulator at a time.

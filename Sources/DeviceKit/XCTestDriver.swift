@@ -13,6 +13,8 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
   private static let log = Logger(subsystem: Brand.bundleIdentifier, category: "xctest")
   private let lock = NSLock()
   private var last: UITree?, keyboardTop: Double?, app: String?, front: String?
+  private var pid: pid_t?                     // of the app under test: a simulator's apps are processes of this Mac
+  private var launchedAt = Date()
   private var wheels: [Rect] = []
   private var knobs: [Int: Point] = [:]
   /// The helper's number of the last read, and which of its nodes each element was.
@@ -30,7 +32,8 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
     guard await helper.ensureRunning().ok else { throw UnderstudyError("device.helper", "the test helper on \(info.name) \(helper.failure ?? "did not start")") }
   }
 
-  private var bundle: String { lock.withLock { app } ?? "com.apple.springboard" }
+  private static let homeScreen = "com.apple.springboard"
+  private var bundle: String { lock.withLock { app } ?? Self.homeScreen }
 
   private func call(_ cmd: String, _ more: [String: Any] = [:], timeoutMs: Double = 20_000) async throws -> [String: Any] {
     var body = more; body["cmd"] = cmd; body["bundle"] = bundle
@@ -56,20 +59,23 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
     if resetState, let appPath { try await SimulatorApp.reset(appId, device: info.id, appPath: appPath) }
     let env = environment.keys.sorted().map { "SIMCTL_CHILD_\($0)=\(environment[$0]!)" }
     let start = env + ["xcrun", "simctl", "launch", "--terminate-running-process", info.id, appId] + arguments
-    let first = try await Shell.run(start)
+    let now = Date()
+    var first = try await Shell.run(start)
     if first.status != 0 {
       // One of several simulators may not have the app yet.
       guard let appPath, try await Shell.run(["xcrun", "simctl", "get_app_container", info.id, appId]).status != 0 else {
         throw UnderstudyError("app.launch", "\(appId) did not start on \(info.name): \(first.stderr.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))")
       }
       try await Shell.check(["xcrun", "simctl", "install", info.id, appPath])
-      try await Shell.check(start)
+      first = try await Shell.check(start)
     }
-    lock.withLock { app = appId }
+    let started = Self.pid(inLaunch: first.text)
+    lock.withLock { app = appId; pid = started; launchedAt = now }
     SimulatorApp.rememberFront(appId, device: info.id)
     let began = Clock.monoMs(), end = began + 30_000
     while Clock.monoMs() < end {
       // The process is new, so what it shows is its own; a prompt over it counts as well.
+      if await hasStopped() { throw UnderstudyError(UnderstudyError.appStopped, "the app stopped while it was starting (\(appId))") }
       if let t = try? await snapshot(), !SimulatorApp.contentKey(t).isEmpty,
          !Self.isLaunchPicture(t) || Clock.monoMs() - began > 8_000,
          lock.withLock({ front }) == appId || t.elements.contains(where: { $0.role == "button" }) && lock.withLock({ promptShown }) { return }
@@ -90,22 +96,77 @@ public final class XCTestDriver: DeviceDriver, @unchecked Sendable {
     return plist["CFBundleDisplayName"] as? String ?? plist["CFBundleName"] as? String
   }
 
+  // MARK: Is it running?
+
+  /// `simctl launch` answers "com.example.app: 4711".
+  static func pid(inLaunch text: String) -> pid_t? {
+    text.split(separator: "\n").lazy.compactMap { $0.split(separator: ":").last.flatMap { pid_t($0.trimmingCharacters(in: .whitespaces)) } }.first
+  }
+  /// `launchctl list` in the simulator: "4711  0  UIKitApplication:com.example.app[1a2b][rb-legacy]".
+  static func pid(of app: String, inList text: String) -> pid_t? {
+    text.split(separator: "\n").first { $0.contains("UIKitApplication:\(app)[") }.flatMap { $0.split(whereSeparator: \.isWhitespace).first }.flatMap { pid_t($0) }
+  }
+
+  /// The process that was launched has ended, and nothing (a link, say) has started the app again.
+  private func hasStopped() async -> Bool {
+    guard let old = lock.withLock({ pid }), kill(old, 0) != 0, errno == ESRCH else { return false }
+    let app = bundle
+    guard let list = try? await Shell.check(["xcrun", "simctl", "spawn", info.id, "launchctl", "list"], timeout: 10).text else { return true }
+    guard let new = Self.pid(of: app, inList: list) else { return true }
+    lock.withLock { if pid == old { pid = new } }
+    return false
+  }
+
+  public func crashReport(_ appId: String) async -> CrashReport? {
+    await CrashReports.newest(of: appId, device: info.id, since: lock.withLock { launchedAt }, waitMs: 10_000)
+  }
+
+  /// XCTest never returns from reading an app that ends at that very moment, and answers nothing else either. Then this
+  /// is nil, and the helper is replaced. An app that had ended before is read (as the home screen) in under three seconds.
+  private func readTree() async throws -> [String: Any]? {
+    struct Reply: @unchecked Sendable { var body: [String: Any]? }
+    do {
+      return try await withThrowingTaskGroup(of: Reply.self) { group in
+        group.addTask { Reply(body: try await self.call("tree")) }
+        group.addTask {
+          while !(await self.hasStopped()) { try await Task.sleep(nanoseconds: 200_000_000) }
+          try await Task.sleep(nanoseconds: 5_000_000_000)
+          self.helper.stop()
+          return Reply(body: nil)
+        }
+        defer { group.cancelAll() }
+        return try await group.next()?.body
+      }
+    } catch {
+      if !Task.isCancelled, await hasStopped() { return nil }
+      throw error
+    }
+  }
+
   // MARK: Reading
+
+  /// `state` is the helper's `XCUIApplication.State` of the app: 1 is not running, 4 is in front.
+  /// A prompt of the system lies over the app, which is then still the one being tested, unless it has stopped behind it.
+  static func absence(of app: String, front: String?, prompt: Bool, state: Int?) -> AppAbsence? {
+    guard app != homeScreen, let front, front != app else { return nil }
+    return state == 1 ? .notRunning : prompt ? nil : .inBackground
+  }
 
   public func snapshot() async throws -> UITree {
     let t0 = Clock.monoMs(), end = t0 + 1_500
     while true {
-      let r = try await call("tree")
+      let reply = try await readTree(), r = reply ?? ["front": Self.homeScreen, "state": 1]
       let nodes = (r["nodes"] as? [[String: Any]] ?? []).map(XCNode.init)
       let top = (r["keyboard"] as? NSNumber)?.doubleValue ?? .infinity, shown = top < size.y - 10
       let (elements, origin) = XCTree.build(nodes, screen: size)
-      if elements.isEmpty, Clock.monoMs() < end { try await Task.sleep(nanoseconds: 50_000_000); continue }
-      let t = UITree(platform: .ios, screenSize: size, elements: elements, capturedAtMs: Clock.nowMs(), captureMs: Clock.monoMs() - t0)
+      let front = r["front"] as? String, prompt = front == Self.homeScreen && nodes.first?.type == 7      // an alert
+      let absence = Self.absence(of: bundle, front: front, prompt: prompt, state: (r["state"] as? NSNumber)?.intValue)
+      if elements.isEmpty, absence == nil, Clock.monoMs() < end { try await Task.sleep(nanoseconds: 50_000_000); continue }
+      let t = UITree(platform: .ios, screenSize: size, elements: elements, capturedAtMs: Clock.nowMs(), captureMs: Clock.monoMs() - t0, absence: absence)
       lock.withLock {
         last = t; keyboardTop = shown ? top : nil; read = (r["read"] as? NSNumber)?.intValue ?? 0; nodeOf = origin
         shortFields = Set(origin.filter { nodes[$0.value].takesText }.keys)
-        front = r["front"] as? String
-        promptShown = front == "com.apple.springboard" && nodes.first?.type == 7      // an alert
+        self.front = front; promptShown = prompt
         knobs = XCTree.knobs(nodes)
         wheels = nodes.filter { $0.type == 39 }.map(\.frame)                         // pickerWheel
       }

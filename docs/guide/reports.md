@@ -14,6 +14,7 @@ Every run writes these into its [run folder](running.md#run-folder):
 | `result.json` | The full record; all reports are generated from it |
 | `events.jsonl` | The live event stream |
 | `steps/NNN.png`, `NNN.tree.json` | Screenshot and UI tree after each step |
+| `steps/NNN.crash.ips` | iOS: the crash report, when the app crashed during that step |
 | `steps/popup-NN.png` | Each pop-up that was [closed for you](../spec/PLAYBOOK_FORMAT.md#interruptions), just before its button was pressed |
 
 Write them again, for example after upgrading:
@@ -199,6 +200,8 @@ They are the tool's proposal for the originator's assessment, not a human judgem
 | Recorded | Severity | Priority |
 |---|---|---|
 | `assertionFailed`, or change classified `regression` | Major | High |
+| `appStopped` | Major | High |
+| `appNotInFront` | Medium | Medium |
 | `elementNotFound` / `unexpectedScreen`, classified as renamed, moved, inserted or removed step, branch (test upkeep) | Minor | Low |
 | `elementNotFound` / `unexpectedScreen`, not classified | Medium | Medium |
 | `actionFailed`, `timeout`, or an error with no deviation kind | Medium | Medium |

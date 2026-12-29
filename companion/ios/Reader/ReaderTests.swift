@@ -223,13 +223,15 @@ final class ReaderTests: XCTestCase {
       do {
         // A permission prompt belongs to the home screen's process and lies over the app.
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        if board.alerts.count > 0 { return tree(try board.alerts.firstMatch.snapshot(), front: "com.apple.springboard") }
+        if board.alerts.count > 0 { return tree(try board.alerts.firstMatch.snapshot(), front: "com.apple.springboard", app) }
         guard app.state == .runningForeground else {
-          return board.state == .runningForeground ? tree(try board.snapshot(), front: "com.apple.springboard") : ["error": "\(bundle) is not in front"]
+          if board.state == .runningForeground { return tree(try board.snapshot(), front: "com.apple.springboard", app) }
+          handles = []; reads += 1                  // another app: which one can't be asked, and nothing of it is read
+          return ["nodes": [[String: Any]](), "front": "", "read": reads, "state": app.state.rawValue]
         }
         let root = try app.snapshot()
         // While an alert is open nothing behind it can be used, and the page behind is not what a person reads.
-        return tree(alert(in: root) ?? root, front: bundle)
+        return tree(alert(in: root) ?? root, front: bundle, app)
       } catch { return ["error": "\(error)"] }
     case "set", "act":
       // On an element of the last "tree", by its number there.
@@ -266,8 +268,9 @@ final class ReaderTests: XCTestCase {
     return found
   }
 
-  /// Every element with its place among the others. The Mac side turns it into the tree that the tests work with.
-  private func tree(_ root: XCUIElementSnapshot, front: String) -> [String: Any] {
+  /// Every element with its place among the others, and how the app under test is doing. The Mac side turns it into the tree
+  /// that the tests work with.
+  private func tree(_ root: XCUIElementSnapshot, front: String, _ app: XCUIApplication) -> [String: Any] {
     var nodes: [[String: Any]] = []
     var keyboard: Double?
     handles = []; reads += 1
@@ -291,7 +294,7 @@ final class ReaderTests: XCTestCase {
       e.children.forEach { walk($0, me) }
     }
     walk(root, -1)
-    var reply: [String: Any] = ["nodes": nodes, "front": front, "read": reads]
+    var reply: [String: Any] = ["nodes": nodes, "front": front, "read": reads, "state": app.state.rawValue]
     if let keyboard { reply["keyboard"] = keyboard }
     return reply
   }

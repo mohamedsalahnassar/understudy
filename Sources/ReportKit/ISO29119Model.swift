@@ -71,6 +71,10 @@ public enum IncidentRules {
         return .init(severity: .minor, priority: .low, rationale: "Classified as an app change (\(kind.rawValue)): likely test upkeep rather than a product bug.")
       }
       return .init(severity: .medium, priority: .medium, rationale: "The target or screen was not as expected (\(step.deviation.rawValue)), with no change classification: a product bug or a changed app cannot be told apart.")
+    case .appStopped:
+      return .init(severity: .major, priority: .high, rationale: "The app stopped running during the test: it crashed or was closed.")
+    case .appNotInFront:
+      return .init(severity: .medium, priority: .medium, rationale: "The app was running, but something else was on screen; whether the app gave way on purpose is not established.")
     case .actionFailed, .timeout:
       return .init(severity: .medium, priority: .medium, rationale: "The step could not be carried out (\(step.deviation.rawValue)); whether the app or the environment is at fault is not established.")
     case .infrastructure:
