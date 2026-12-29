@@ -247,6 +247,7 @@ public struct Toolbox: Sendable {
         }
         // Only where it helps: an agent looks at a screen when something went wrong.
         if step.status == .failed || step.status == .error, let shot = step.screenshotPath { o["screenshot"] = .string(dir.appendingPathComponent(shot).path) }
+        if let crash = step.crashReportPath { o["crashReport"] = .string(dir.appendingPathComponent(crash).path) }
         return .object(o)
       })]
     })

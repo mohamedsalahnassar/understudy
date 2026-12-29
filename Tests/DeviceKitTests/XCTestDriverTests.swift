@@ -18,6 +18,25 @@ private func node(_ type: Int, _ parent: Int, _ label: String? = nil, id: String
   #expect(!XCTestDriver.isLaunchPicture(tree(UIElement(ref: "x2", role: "button", frame: Rect(x: 0, y: 80, width: 90, height: 20)))))
 }
 
+@Test func whetherTheScreenIsTheApps() {
+  let home = "com.apple.springboard"
+  func absence(_ front: String?, prompt: Bool = false, _ state: Int?, app: String = "a.b") -> AppAbsence? { XCTestDriver.absence(of: app, front: front, prompt: prompt, state: state) }
+  #expect(absence("a.b", 4) == nil)
+  #expect(absence(home, 1) == .notRunning)
+  #expect(absence(home, 3) == .inBackground && absence("", 3) == .inBackground)
+  #expect(absence(home, prompt: true, 4) == nil && absence(home, prompt: true, 3) == nil)      // a permission prompt over the app
+  #expect(absence(home, prompt: true, 1) == .notRunning)                                       // the app has stopped behind it
+  #expect(absence(home, 4, app: home) == nil && absence(nil, nil) == nil)
+}
+
+@Test func theProcessOfTheApp() {
+  #expect(XCTestDriver.pid(inLaunch: "dev.fixture.shop: 98449\n") == 98449)
+  #expect(XCTestDriver.pid(inLaunch: "") == nil)
+  let list = "PID\tStatus\tLabel\n-\t0\tcom.apple.x\n12\t0\tUIKitApplication:a.b.c[884f][rb-legacy]\n96923\t0\tUIKitApplication:a.b[884f][rb-legacy]\n"
+  #expect(XCTestDriver.pid(of: "a.b", inList: list) == 96923)
+  #expect(XCTestDriver.pid(of: "a", inList: list) == nil)
+}
+
 @Test func theTreeHasWhatAPersonSees() throws {
   let nodes = [
     node(1, -1, nil, 0, 0, 402, 874),                                                    // a box without a name is left out

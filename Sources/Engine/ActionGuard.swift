@@ -161,6 +161,7 @@ public final class GuardedDriver: DeviceDriver, @unchecked Sendable {
   public func foregroundApp() async -> String? { await base.foregroundApp() }
   public func permissionRequester() async -> String? { await base.permissionRequester() }
   public func appName(_ appId: String) async -> String? { await base.appName(appId) }
+  public func crashReport(_ appId: String) async -> CrashReport? { await base.crashReport(appId) }
 
   private func discoveryRefusal(_ action: DeviceAction, _ tree: UITree?) -> String? {
     guard discovering else { return nil }

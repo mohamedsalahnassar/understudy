@@ -4,6 +4,15 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 ## [Unreleased]
 
+### Added
+
+- iOS: when the app crashes, the failed step names the reason, and the crash report is kept next to its picture ([#17](https://github.com/mohamedsalahnassar/understudy/issues/17)).
+
+### Fixed
+
+- **iOS: a check could pass after the app had crashed or closed.** The home screen was read in its place, and `I should not see "X"` holds there. The step now fails as `appStopped`, or as `appNotInFront` when the app still runs behind something else ([#15](https://github.com/mohamedsalahnassar/understudy/issues/15)). Not looked at on Android yet ([#16](https://github.com/mohamedsalahnassar/understudy/issues/16)).
+- iOS: an app that crashes while starting is a failed test (exit code 1) after about ten seconds. It was an infrastructure error after more than thirty.
+
 ## [0.1.0-beta.2] - 2026-12-26
 
 ### Added

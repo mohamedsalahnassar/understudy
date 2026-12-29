@@ -151,6 +151,8 @@ final class RunState: @unchecked Sendable {
     do {
       try await device.launch(appId: appId, resetState: reset, arguments: launchArguments, environment: launchEnvironment)
       if reset { onReset?() }
+    } catch let e as UnderstudyError where e.code == UnderstudyError.appStopped {
+      throw StepFailure(deviation: .appStopped, message: e.message)
     } catch {
       throw StepFailure.infrastructure("could not launch \(appId): \(error)")
     }
@@ -268,7 +270,13 @@ final class StepExecutor {
       return
     }
     try await UsageTrace.$current.withValue(trace) {
-      do { try await execute() } catch let f as StepFailure {
+      do {
+        try await execute()
+        // What was done may have ended the app. The step that did it should say so, not the next one.
+        if !outcomes.isEmpty, let gone = await s.absenceNow([.notRunning]) { throw gone }
+      } catch var f as StepFailure {
+        // Whatever went wrong, an app that has gone is the reason.
+        if !f.blocked, ![.appStopped, .appNotInFront].contains(f.deviation), !Task.isCancelled, let gone = await s.absenceNow() { f = gone }
         await explain(f)
         throw f
       }
@@ -336,12 +344,12 @@ final class StepExecutor {
   private func holds(_ condition: String, within ms: Double) async throws -> Bool {
     guard let a = ControlStep.assertion(condition) else { return false }
     let real = s.data.map(a, s.data.reveal), deadline = Clock.monoMs() + ms
-    var tree = try await s.currentTree()
+    var tree = try await s.ofTheApp(try await s.currentTree())
     while true {
       if DeterministicCheck.run(real, tree)?.passed == true { return true }
       guard Clock.monoMs() < deadline else { return false }
       try await s.pause()
-      tree = try await s.snapshot()
+      tree = try await s.ofTheApp(try await s.snapshot())
     }
   }
 
@@ -352,6 +360,10 @@ final class StepExecutor {
     while true {
       brokenLane = false
       var tree = try await s.currentTree()
+      if tree.absence != nil {
+        // Starting the app is the one thing that can be done without it.
+        if await startsTheApp(tree) { s.launchIsFresh = false } else { tree = try await s.ofTheApp(tree) }
+      }
       // A step that tells nobody to do anything may be a check. Then the app's own messages must stay until it was made.
       let mayBeCheck = !StepWording.instructs(step.text)
       while try await clearedPopup(on: tree, mayBeCheck ? .undecided : .acting) {
@@ -453,6 +465,15 @@ final class StepExecutor {
         throw StepFailure(deviation: .elementNotFound, message: reason)
       }
     }
+  }
+
+  /// By memory or the plain rules. No model is asked about a screen that isn't the app's.
+  private func startsTheApp(_ tree: UITree) async -> Bool {
+    let shown = s.data.map(tree, s.data.tokenise)
+    if s.request.useMemory, let hit = s.memory?.lookup(key(shown.signature()), in: shown) { return hit.entry.actions?.first?.kind == .launch }
+    let ctx = StepContext(step: step, scenario: scenario, meta: s.data.modelMeta(s.playbook.meta), tree: shown, history: history)
+    guard case let .act(planned)? = try? await s.lanes.heuristic.decide(ctx).0 else { return false }
+    return planned.first?.kind == .launch
   }
 
   private func isModel(_ l: Lane) -> Bool { l != .memory && l != .heuristic }
@@ -727,7 +748,7 @@ final class StepExecutor {
     var tree = tree
     for (i, b) in bound.enumerated() {
       if i > 0 {
-        tree = try await s.snapshot()
+        tree = try await s.ofTheApp(try await s.snapshot())
         while try await clearedPopup(on: tree, judgedAfter.map(PopupStage.checking) ?? .acting) { tree = try await s.currentTree() }
       }
       var target: UIElement?
@@ -856,6 +877,7 @@ final class StepExecutor {
     var judged: (signature: String, reason: String)?, judgeCalls = 0
     var tree = try await s.currentTree()
     while true {
+      tree = try await s.ofTheApp(tree)
       while try await clearedPopup(on: tree, .checking(real)) {
         tree = try await s.currentTree()
         deadline = Clock.monoMs() + s.timing.assertWindowMs
@@ -1139,6 +1161,12 @@ final class StepExecutor {
   private func explain(_ f: StepFailure) async {
     pendingReview = false; draft = nil; change = nil
     guard f.status == .failed, f.deviation != .infrastructure, !Task.isCancelled else { return }
+    if f.deviation == .appStopped {
+      change = ChangeClassification(kind: .regression, confidence: 0.9, reason: "the app stopped running during the test", classifier: "rule: app stopped")
+      return
+    }
+    // Nothing can be learned about the app from a screen that isn't its own.
+    if f.deviation == .appNotInFront { return }
     if checking || step.effectiveKeyword == .then {
       if step.effectiveKeyword == .given, let t = try? await s.currentTree(), ChangeClassifier.asksToSignIn(t) {
         change = ChangeClassification(kind: .preconditionMissing, confidence: 0.8, reason: "the starting point is not given: the app asks to sign in", classifier: "rule: sign-in screen")

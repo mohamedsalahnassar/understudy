@@ -253,6 +253,9 @@ enum HTMLReport {
       let kind = step.deviation == .none ? "" : "<span class=\"rp-kind\">\(step.deviation.rawValue)</span>: "
       html += "<span class=\"rp-msg\">\(kind)\(escapeMarkup(message))</span>"
     }
+    if let path = relativeArtifactPath(step.crashReportPath, runDir: runDir) {
+      html += "<span class=\"rp-sub\"><a href=\"\(urlPath(path))\" target=\"_blank\" rel=\"noopener\">Crash report</a></span>"
+    }
     for i in step.interruptions ?? [] {
       guard let path = relativeArtifactPath(i.screenshotPath, runDir: runDir) else { continue }
       let src = urlPath(path)

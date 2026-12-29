@@ -88,6 +88,9 @@ struct FrontApp {
       out.tree = try await device.snapshot()
       again += 1
     }
+    if let absence = out.tree.absence {
+      return .away(absence == .notRunning ? "the app stopped running after \(label)" : "the app is no longer in front after \(label)", out)
+    }
     if Self.leftApp(out.tree) {
       let nameless = out.tree.elements.allSatisfy { ($0.label ?? $0.identifier) == nil }
       if nameless, out.tree.platform == .ios { return .blind(Self.blind(label), out) }
@@ -109,6 +112,7 @@ struct FrontApp {
 
   /// The device shows no app or the home screen: iOS shows status-bar items only outside the app's own tree.
   static func leftApp(_ t: UITree) -> Bool {
+    if t.absence != nil { return true }
     let named = t.elements.filter { ($0.label ?? $0.identifier) != nil }
     if named.isEmpty { return true }
     guard t.platform == .ios else { return false }
