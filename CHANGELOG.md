@@ -15,6 +15,10 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic V
 
 ### Fixed
 
+- **`I should see "Paid"` passed on a screen that says "Not paid".** A text no longer counts as found in its opposite. The same goes for `the "status" field should contain "paid"`. If you mean the negative, write all of it. A test that passed because of this now fails.
+- **A check could pass on an identifier that nobody sees**, after the text on the screen had changed. An identifier now counts only if it reads like one (`cart-total`) or its element shows no text.
+- `prove` took any failure without the last action as proof, also a pop-up in the way. Now a check has to fail.
+- The reason of a passed check names the text it was found in.
 - **A check could pass after the app had crashed or closed.** The home screen was read in its place, and `I should not see "X"` holds there. The step now fails as `appStopped`, or as `appNotInFront` when the app still runs behind something else ([#15](https://github.com/mohamedsalahnassar/understudy/issues/15), [#16](https://github.com/mohamedsalahnassar/understudy/issues/16)). On Android this includes an app that the system starts again after the crash.
 - An app that crashes while starting is a failed test (exit code 1) soon after. On iOS it was an infrastructure error after more than thirty seconds.
 

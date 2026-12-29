@@ -82,6 +82,18 @@ import UnderstudyCore
     #expect(p.runDirs.count == 3, "no extra run")
   }
 
+  @Test(arguments: [(DeviationKind.assertionFailed, ScenarioProof.CanFail.yes), (.unexpectedScreen, .unknown), (.appStopped, .unknown)])
+  func onlyACheckThatFoundSomethingElseIsAProof(_ why: DeviationKind, _ expected: ScenarioProof.CanFail) {
+    let s = PlaybookScenario(name: "s", tags: [], line: 1, steps: ["I tap \"A\"", "I should see \"B\""].map(step))
+    func result(_ last: Status, _ d: DeviationKind) -> ScenarioResult {
+      var check = StepResult(index: 2, keyword: "Then", text: s.steps[1].text, line: 2, status: last); check.deviation = d
+      return ScenarioResult(name: "s", tags: [], status: last, steps: [StepResult(index: 1, keyword: "When", text: s.steps[0].text, line: 1, status: .passed), check], durationMs: 0)
+    }
+    var p = ScenarioProof(name: "s", passes: 2, runs: 2, canFail: .unknown, detail: "", problems: [], learned: [])
+    Prover.judge(&p, s, result(.passed, .none), result(.failed, why))
+    #expect(p.canFail == expected && !p.detail.isEmpty)
+  }
+
   private func screen(_ labels: String...) -> UITree {
     UITree(platform: .ios, screenSize: Point(x: 400, y: 800), elements: labels.enumerated().map { UIElement(ref: "e\($0)", role: "text", label: $1, frame: Rect(x: 0, y: Double($0) * 50, width: 300, height: 40)) },
            capturedAtMs: 0, captureMs: 0)

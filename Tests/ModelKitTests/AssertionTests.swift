@@ -70,6 +70,43 @@ private func verdict(_ step: String, _ tree: UITree) -> Bool? {
     #expect(verdict("I should see \"\u{767B}\u{5F55}\"", chinese) == true)
   }
 
+  private func says(_ text: String, _ wanted: String) -> Bool? {
+    verdict("I should see \"\(wanted)\"", tree([element("a", "text", text, (10, 10, 190, 20))]))
+  }
+
+  @Test(arguments: [("Not paid", "Paid"), ("You are not logged in", "logged in"), ("This order has not yet been paid", "paid"), ("Order isn\u{2019}t confirmed", "confirmed"),
+                    ("No longer active", "active"), ("Cannot be delivered", "delivered"), ("Don't Allow", "Allow"), ("Nicht bezahlt", "bezahlt"), ("Non pay\u{00E9}", "pay\u{00E9}"),
+                    ("\u{063A}\u{064A}\u{0631} \u{0645}\u{062F}\u{0641}\u{0648}\u{0639}", "\u{0645}\u{062F}\u{0641}\u{0648}\u{0639}")])
+  func theOppositeIsNotThatText(_ text: String, _ wanted: String) {
+    #expect(says(text, wanted) == false, "a hard no: the judge must not get a say either")
+    #expect(says(text, text) == true, "written in full it is what the screen says")
+  }
+
+  @Test(arguments: [("Paid", "Paid"), ("Paid, not shipped", "Paid"), ("Not shipped. Paid", "Paid"), ("Not shipped\nPaid", "Paid"), ("Don't have an account? Sign up", "Sign up"),
+                    ("Order no 12345", "12345"), ("Order No. 12345", "12345"), ("Not paid", "Not paid"), ("Note: paid", "paid"), ("Not paid (last month: paid)", "paid")])
+  func aNotElsewhereChangesNothing(_ text: String, _ wanted: String) { #expect(says(text, wanted) == true) }
+
+  @Test func theOppositeInOnePlaceDoesNotHideTheTextInAnother() {
+    let both = tree([element("a", "text", "Order 1: not paid", (10, 10, 190, 20)), element("b", "text", "Order 2: paid", (10, 40, 190, 20))])
+    #expect(verdict(#"I should see "Paid""#, both) == true)
+    let field = tree([element("a", "text", "Not paid", id: "status", (10, 10, 190, 20))])
+    #expect(verdict(#"the "status" should contain "paid""#, field) == false)
+    #expect(verdict(#"I should not see "Paid""#, field) == false, "never looser than it was")
+  }
+
+  @Test func anIdentifierLeftBehindIsNotTheText() {
+    let renamed = tree([element("a", "text", "Amount due", id: "total", (10, 10, 190, 20)), element("b", "button", "Sign in", id: "button-LOGIN", (10, 40, 190, 20)),
+                        element("c", "image", id: "logo", (10, 70, 190, 20))])
+    #expect(verdict(#"I should see "Total""#, renamed) == false)
+    #expect(verdict(#"I should see "button-LOGIN""#, renamed) == true, "clearly meant as an identifier")
+    #expect(verdict(#"I should see "logo""#, renamed) == true, "it shows no text of its own")
+  }
+
+  @Test func theReasonNamesTheTextItWasFoundIn() {
+    let t = tree([element("a", "text", "Paid by card", (10, 10, 190, 20))])
+    #expect(DeterministicAssertions.check(Assertion(kind: .visible, target: "Paid", statement: ""), tree: t)?.reason == "\"Paid\" is on screen, in \"Paid by card\" (@a)")
+  }
+
   @Test func anEmptyExpectationChecksThatTheFieldIsEmpty() {
     func field(_ value: String?, role: String = "textField") -> UITree { tree([element("a", role, "Email", id: "input-email", value: value, (0, 0, 300, 40))]) }
     #expect(verdict(#"the "input-email" field should contain """#, field("a@b.c")) == false)

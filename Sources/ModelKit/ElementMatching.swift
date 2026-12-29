@@ -51,13 +51,34 @@ enum TextMatch {
   }
 
   /// Containment on word boundaries: "Success" is not in "Unsuccessful", "ON" not in "Button", "50" not in "1.50".
-  static func contains(_ haystack: String, _ needle: String) -> Bool {
-    let h = Array(fold(haystack)), n = Array(fold(needle))
-    guard let first = n.first, let last = n.last, n.count <= h.count else { return false }
-    return (0...(h.count - n.count)).contains { i in
+  static func contains(_ haystack: String, _ needle: String) -> Bool { !places(of: needle, in: Array(fold(haystack))).isEmpty }
+
+  private static func places(of needle: String, in h: [Character]) -> [Int] {
+    let n = Array(fold(needle))
+    guard let first = n.first, let last = n.last, n.count <= h.count else { return [] }
+    return (0...(h.count - n.count)).filter { i in
       h[i..<(i + n.count)].elementsEqual(n) && !(isWordCharacter(first) && continues(h, before: i)) && !(isWordCharacter(last) && continues(h, after: i + n.count))
     }
   }
+
+  /// `contains`, unless the text says the opposite: "Not paid" and "You are not logged in" don't show "paid" or "logged in".
+  static func affirms(_ haystack: String, _ needle: String) -> Bool {
+    // One label can hold several lines, and a "not" in one says nothing about the next. A needle may also run over two.
+    let lines = haystack.split(whereSeparator: \.isNewline).map(String.init).filter { contains($0, needle) }
+    return (lines.isEmpty ? [haystack] : lines).contains { line in
+      let h = Array(fold(line))
+      return places(of: needle, in: h).contains { !denied(h, at: $0) }
+    }
+  }
+  /// A "not" up to three words before `i`, in the same part of the sentence: "has not yet been paid".
+  private static func denied(_ h: [Character], at i: Int) -> Bool {
+    let part = h[..<i].split(omittingEmptySubsequences: false) { ".,;:!?()|\u{2013}\u{2014}\u{2022}\u{00B7}".contains($0) }.last ?? []
+    let words = part.split(separator: " ").suffix(3).map { String($0) }
+    // "No 5" is a number.
+    return words.contains { ($0 != "no" || !h[i].isNumber) && (negations.contains($0) || $0.hasSuffix("n't")) }
+  }
+  private static let negations: Set<String> = ["not", "no", "never", "cannot", "without", "nicht", "kein", "keine", "non", "pas", "n\u{00E3}o", "nunca",
+                                               "\u{063A}\u{064A}\u{0631}", "\u{0644}\u{064A}\u{0633}", "\u{0644}\u{0645}", "\u{0644}\u{0646}"]
 
   /// The word or number at `i` starts further left: a letter or digit, a decimal separator, or a minus sign.
   private static func continues(_ h: [Character], before i: Int) -> Bool {

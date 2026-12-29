@@ -31,6 +31,13 @@ public enum DeterministicAssertions {
     [e.value, isInput(e) ? nil : e.label].compactMap { $0 }.filter { !TextMatch.clean($0).isEmpty }
   }
 
+  /// For whoever reads the report: "Paid" was found, but in which text?
+  private static func inside(_ text: String, _ target: String) -> String {
+    TextMatch.fold(text) == TextMatch.fold(target) ? "" : ", in \"\(TextMatch.clean(text).prefix(80))\""
+  }
+  /// `button-LOGIN`, `cart_total`, `cartTotal`: nobody would write that for a text on the screen.
+  private static func readsLikeAnIdentifier(_ s: String) -> Bool { s.range(of: #"^\S*(?:\w[-_./:]\w|[a-z][A-Z])\S*$"#, options: .regularExpression) != nil }
+
   private static func yes(_ reason: String) -> Verdict { Verdict(passed: true, confidence: 1, reason: reason) }
   private static func no(_ reason: String) -> Verdict { Verdict(passed: false, confidence: 1, reason: reason) }
 
@@ -40,11 +47,19 @@ public enum DeterministicAssertions {
       return no("\"\(target)\" is on screen (@\(e.ref))")
     }
     // An identifier is a name, not a text: only all of it counts. What was typed into a field is checked with A3.
-    func shows(_ e: UIElement) -> Bool {
-      e.identifier.map { TextMatch.fold($0) == TextMatch.fold(target) } == true
-        || [e.label, isInput(e) ? nil : e.value].compactMap { $0 }.contains { TextMatch.contains($0, target) }
+    func isNamed(_ e: UIElement) -> Bool { e.identifier.map { TextMatch.fold($0) == TextMatch.fold(target) } == true }
+    func said(_ e: UIElement) -> [String] { [e.label, isInput(e) ? nil : e.value].compactMap { $0 }.filter { !TextMatch.clean($0).isEmpty } }
+    if wanted {
+      for e in shown { if let t = said(e).first(where: { TextMatch.affirms($0, target) }) { return yes("\"\(target)\" is on screen\(inside(t, target)) (@\(e.ref))") } }
+      // Nobody sees an identifier. One that reads like a word may have been left behind when the text changed.
+      if let e = shown.first(where: { isNamed($0) && (said($0).isEmpty || isInput($0) || readsLikeAnIdentifier(target)) }) { return yes("\"\(target)\" is on screen (@\(e.ref))") }
+      if let t = shown.lazy.flatMap(said).first(where: { TextMatch.contains($0, target) }) {
+        return no("the screen says \"\(t.prefix(80))\", which is the opposite of \"\(target)\"; if that is what you expect, write all of it")
+      }
+      if let e = shown.first(where: isNamed) {
+        return no("\"\(target)\" is only the hidden identifier of an element that shows \"\((said(e).first ?? "").prefix(80))\"; check the text it shows")
+      }
     }
-    if wanted, let e = shown.first(where: shows) { return yes("\"\(target)\" is on screen (@\(e.ref))") }
     if wanted, let e = shown.first(where: { isInput($0) && TextMatch.contains($0.value ?? "", target) }) {
       let field = e.identifier ?? e.label ?? e.ref
       return no("\"\(target)\" is only the content of an input field (@\(e.ref)); to check the field, write: the \"\(field)\" field should contain \"\(target)\"")
@@ -75,7 +90,7 @@ public enum DeterministicAssertions {
     if TextMatch.clean(expected).isEmpty {
       return shown.isEmpty ? yes("\"\(field)\" is empty") : no("\"\(field)\" should be empty but shows \(actual)")
     }
-    let holds = shown.contains { exact ? TextMatch.clean($0) == TextMatch.clean(expected) : TextMatch.contains($0, expected) }
+    let holds = shown.contains { exact ? TextMatch.clean($0) == TextMatch.clean(expected) : TextMatch.affirms($0, expected) }
     // A password field only ever shows dots, so its text cannot be checked from the tree.
     if !holds, element.role == "secureTextField", element.value != nil { return nil }
     let verb = exact ? "be" : "contain"

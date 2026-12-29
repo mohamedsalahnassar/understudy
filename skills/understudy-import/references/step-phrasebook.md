@@ -71,13 +71,15 @@ Always written as `Then` / `And` steps. **Assertions are never healed**: if the 
 
 | # | Canonical form | Also accepted | Passes when |
 |---|---|---|---|
-| A1 | `I should see "X"` | `I see "X"` | some element's text contains X, or its identifier is X. Text held by an input field does not count (the test may have typed it): use A3 |
+| A1 | `I should see "X"` | `I see "X"` | some element's text contains X. An identifier counts only in full, and only if it reads like one (`cart-total`) or the element shows no text. Text held by an input field does not count (the test may have typed it): use A3 |
 | A2 | `I should not see "X"` | `I do not see "X"` | no element's text, value or identifier contains X, input fields included |
 | A3 | `the "F" field should contain "v"` | `the "F" field should show "v"`, `the "F" should contain\|show "v"` | element F's content contains v. For an input field only its value counts, never its placeholder. `""` means the field must be empty |
 | A4 | `I should be on the X screen` | `I should be on the "X" screen` | an element identified or labelled `X` or `X-screen` is present |
 | A5 | `the "F" field should be "v"` | `the "F" should be\|equal [exactly] "v"` | element F's content is exactly v, upper and lower case included |
 
 "Contains" works on whole words and whole numbers, ignoring case: `Success` is not in `Unsuccessful`, and `50` is not in `1.50`.
+Nor is a text in its opposite: `Paid` is not in `Not paid`, and `logged in` is not in `You are not logged in`. Up to three words after a "not", in English and a few other languages; so
+write the whole text where it matters. `I should not see "Paid"` stays strict: it fails on `Not paid` too.
 
 For the state of a switch, toggle or checkbox, assert the text the app shows next to it (A3), or its value
 (`the "switch" should contain "1"`; iOS reports `0`/`1`).
