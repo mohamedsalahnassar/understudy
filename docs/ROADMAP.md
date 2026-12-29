@@ -11,7 +11,7 @@ Other tools let an agent drive an app and save what it did. Few ask whether the 
 
 ### 1. Tests you can believe
 
-- **[Planted bugs](https://github.com/mohamedsalahnassar/understudy/issues/22)**: how many of them are caught, measured before each release.
+- **Tests that an agent wrote, against [planted bugs](benchmarks.md#bugs-put-in-on-purpose)** it doesn't know: how many do they catch? Ours catch those they look at; that is the easy half.
 - **No false passes.** If a test passed and the app was broken, [tell us](https://github.com/mohamedsalahnassar/understudy/issues/new/choose). It goes before everything else on this page.
 - **[Android on a device in CI](https://github.com/mohamedsalahnassar/understudy/issues/21)**, every week like iOS.
 

@@ -5,7 +5,7 @@ so under **Changed**.
 
 1. **Version.** Set `version` in `config/brand.json`, then run `scripts/rebrand.sh`. Set the same version in the install command in `README.md` and `docs/guide/install.md`.
 2. **Changelog.** Move what is under *Unreleased* into a section for the version, with the date.
-3. **Check.** [All checks on real devices](acceptance.md) have to pass on the commit you release. CI has no devices that could do this for you.
+3. **Check.** [All checks on real devices](acceptance.md) have to pass on the commit you release, the planted bugs (A26) among them. CI has no devices that could do this for you.
 4. **Build** the Android companion and the files of the release:
 
    ```bash
